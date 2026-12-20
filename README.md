@@ -1,5 +1,7 @@
 # OPay Wrapped by Selim Abdulsalam
 
+**Live:** [opaywrapped.selimabdulsalam.com](https://opaywrapped.selimabdulsalam.com) · **Repo:** [recluse-sage/opaywrapped](https://github.com/recluse-sage/opaywrapped)
+
 An unofficial, local-first year-in-money experience. Drop in a downloaded OPay statement (PDF, XLSX, XLS or CSV) and get a story-driven Wrapped: the big picture, main-character transactions, peak month, VIPs, categories, busiest day, fees, money personality, things you didn’t notice, a full printed recap, and share-ready cards.
 
 Everything runs in the browser tab. Statements are never uploaded, stored or sent anywhere, and the app never asks for OPay login details, a PIN, an OTP or card numbers.
@@ -187,6 +189,15 @@ LICENSE                       MIT (code, copy, original design/renders)
 ```
 
 Stack: Vite 8, React 19, TypeScript, plain CSS custom properties (no Tailwind), `pdfjs-dist`, `xlsx` (SheetJS), `papaparse`, `jspdf` (dynamically imported), `mediabunny` (WebCodecs muxing), Vitest, Playwright-core.
+
+---
+
+## Deployment (GitHub Pages)
+
+- Launch domain: **https://opaywrapped.selimabdulsalam.com/** — `public/CNAME` is copied into `dist/` by Vite and `public/robots.txt` + `public/sitemap.xml` point search engines at the canonical URL (`index.html` carries matching `canonical` and `og:url` tags).
+- `.github/workflows/deploy.yml` builds with `npm ci && npm run build` on every push to `main` and deploys `dist/` with GitHub Pages Actions.
+- One-time repo setup: **Settings → Pages → Source: GitHub Actions**, custom domain `opaywrapped.selimabdulsalam.com`; at the DNS provider add `CNAME opaywrapped → recluse-sage.github.io` (then enable **Enforce HTTPS** once the certificate is issued).
+- GitHub repo description stays the boilerplate one-liner: “A local-first web app built with Vite, React and TypeScript.”
 
 ---
 

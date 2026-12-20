@@ -14,6 +14,7 @@ import './styles/share.css';
 import './styles/themes.css';
 import './styles/theme-picker.css';
 import './styles/music.css';
+import './styles/feedback.css';
 import { App } from './App';
 
 createRoot(document.getElementById('root')!).render(

@@ -319,7 +319,7 @@ export function RecipientsChapter({ analysis }: ChapterProps) {
             {rest.length > 0 ? (
               <>
                 <p className="mono-label recipients__list-label">Next on the list</p>
-                <ol className="recipients__list">
+                <ol className="recipients__list" data-no-swipe>
                   {rest.map((person, index) => (
                     <li key={person.name} className="recipient" style={{ '--i': index } as CSSProperties}>
                       <span className="recipient__rank">{String(index + 2).padStart(2, '0')}</span>
@@ -627,7 +627,7 @@ export function ObservationsChapter({ analysis }: ChapterProps) {
           </p>
         </div>
 
-        <div className="observations__grid">
+        <div className="observations__grid" data-no-swipe>
           {analysis.observations.map((observation, index) => (
             <article key={observation.id} className={`obs-slip obs-slip--${observation.tone}`}>
               <div className="obs-slip__top">

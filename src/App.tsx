@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorScreen, ProcessingScreen, ValidationScreen } from './components/FlowScreens';
 import { Landing } from './components/Landing';
+import { PdfPasswordModal } from './components/PdfPasswordModal';
 import type { ShareStudioMode } from './components/ShareStudio';
 import { useThemeMusic } from './hooks/useThemeMusic';
 import { analyzeStatement } from './lib/analyze';
@@ -67,6 +68,7 @@ export function App() {
   const [processing, setProcessing] = useState<ProcessingUI>({ fileName: '', isDemo: false, progress: 0, stage: 0 });
   const [error, setError] = useState<{ friendly: FriendlyError; fileName?: string } | null>(null);
   const [uploadError, setUploadError] = useState<FriendlyError | null>(null);
+  const [pdfPrompt, setPdfPrompt] = useState<{ file: File; fileName: string; error?: string } | null>(null);
   const [share, setShare] = useState<ShareRequest | null>(null);
   const [storyIndex, setStoryIndex] = useState(0);
   const [lastView, setLastView] = useState<SessionView>('story');
@@ -124,19 +126,30 @@ export function App() {
   );
 
   const failRun = useCallback(
-    (run: number, cause: unknown, fileName?: string) => {
+    (run: number, cause: unknown, fileName?: string, file?: File | null) => {
       if (runRef.current !== run) return;
       runRef.current += 1;
       clearTimer();
       trackRef.current = null;
-      setError({ friendly: friendlyParseError(cause), fileName });
+      const friendly = friendlyParseError(cause);
+      if (friendly.code === 'PASSWORD_PDF' && file) {
+        const wrongPassword = cause instanceof Error && /did not open/i.test(cause.message);
+        setPdfPrompt({
+          file,
+          fileName: file.name,
+          error: wrongPassword ? 'That password did not open this PDF. Check it and try again.' : undefined,
+        });
+        setStage('landing');
+        return;
+      }
+      setError({ friendly, fileName });
       setStage('error');
     },
     [clearTimer],
   );
 
   const startProcessing = useCallback(
-    (fileName: string, isDemo: boolean, file: File | null) => {
+    (fileName: string, isDemo: boolean, file: File | null, password?: string) => {
       clearTimer();
       const run = runRef.current + 1;
       runRef.current = run;
@@ -153,6 +166,7 @@ export function App() {
         demoBuilt: false,
       };
       trackRef.current = track;
+      setPdfPrompt(null);
       setUploadError(null);
       setError(null);
       setShare(null);
@@ -207,10 +221,14 @@ export function App() {
       }, TICK_MS);
 
       if (file) {
-        void parseStatementFile(file, (fraction) => {
-          if (runRef.current !== run || track.done) return;
-          track.target = Math.max(track.target, 8 + fraction * 84);
-        })
+        void parseStatementFile(
+          file,
+          (fraction) => {
+            if (runRef.current !== run || track.done) return;
+            track.target = Math.max(track.target, 8 + fraction * 84);
+          },
+          { password },
+        )
           .then((parsed) => {
             if (runRef.current !== run) return;
             track.payload = { statement: parsed, analysis: analyzeStatement(parsed) };
@@ -219,7 +237,7 @@ export function App() {
           })
           .catch((cause: unknown) => {
             if (runRef.current !== run) return;
-            failRun(run, cause, file.name);
+            failRun(run, cause, file.name, file);
           });
       }
     },
@@ -249,6 +267,16 @@ export function App() {
     trackRef.current = null;
     setStage('landing');
   }, [clearTimer]);
+
+  const unlockPdf = useCallback(
+    (password: string) => {
+      if (!pdfPrompt) return;
+      const { file, fileName } = pdfPrompt;
+      setPdfPrompt(null);
+      startProcessing(fileName, false, file, password);
+    },
+    [pdfPrompt, startProcessing],
+  );
 
   const goHome = useCallback((from: SessionView, scrollTarget?: string) => {
     setLastView(from);
@@ -370,6 +398,14 @@ export function App() {
             onClose={() => setShare(null)}
           />
         </Suspense>
+      ) : null}
+      {pdfPrompt ? (
+        <PdfPasswordModal
+          fileName={pdfPrompt.fileName}
+          error={pdfPrompt.error}
+          onUnlock={unlockPdf}
+          onCancel={() => setPdfPrompt(null)}
+        />
       ) : null}
     </>
   );

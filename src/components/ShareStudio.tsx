@@ -32,6 +32,7 @@ import type { Analysis, ShareOptions, SlideId, Statement } from '../lib/types';
 import { AuthorCredit } from './Brand';
 import { Asterisk, Icon, type IconName } from './Icon';
 import { MusicPicker } from './MusicPicker';
+import { PostSharePrompt, type PostShareKind } from './PostSharePrompt';
 
 export type ShareStudioMode = 'card' | 'recap' | 'video';
 
@@ -117,6 +118,8 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
   const videoSupported = useMemo(() => (typeof window !== 'undefined' ? isVideoRecordingSupported() : false), []);
   const videoDurationMs = useMemo(() => recapVideoDurationMs(chapters.length), [chapters.length]);
   const videoBusy = video.phase === 'preparing' || video.phase === 'recording';
+  const [postShareKind, setPostShareKind] = useState<PostShareKind | null>(null);
+  const closePostShare = useCallback(() => setPostShareKind(null), []);
 
   const caption = useMemo(() => buildCaption(statement, analysis, slide, options), [statement, analysis, slide, options]);
   const currentFormat = SHARE_FORMATS[format];
@@ -235,6 +238,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
     if (video.phase === 'ready' && video.blob && video.fileName) {
       downloadBlob(video.blob, video.fileName);
       setStatus(`Recap video downloaded again (${video.fileName}).`);
+      setPostShareKind('video');
       return;
     }
     if (!music.track) {
@@ -286,6 +290,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
       });
       downloadBlob(recorded.blob, recorded.fileName);
       setStatus(`Recap video downloaded — ${Math.round(recorded.durationMs / 1000)}s, ${Math.max(0.1, recorded.blob.size / (1024 * 1024)).toFixed(1)} MB (.${recorded.extension}).`);
+      setPostShareKind('video');
     } catch (error) {
       if ((error as DOMException | null)?.name === 'AbortError') {
         setVideo({ phase: 'idle', percent: 0, label: '' });
@@ -327,6 +332,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
       const canvas = await getCanvas();
       await downloadCanvas(canvas, shareFileName(statement, slide, format, options));
       setStatus(`Downloaded ${currentFormat.label} (${currentFormat.ratio}) PNG.`);
+      setPostShareKind('card');
     } catch (error) {
       setStatus(errorText(error, 'The image could not be downloaded. Try again.'));
     } finally {
@@ -340,8 +346,10 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
     try {
       const canvas = await getCanvas();
       const outcome = await shareCanvasFile(canvas, shareFileName(statement, slide, format, options), caption);
-      if (outcome === 'shared') setStatus('Shared.');
-      else if (outcome === 'unsupported') setStatus('This browser cannot attach the image directly. Download the card, or use X / WhatsApp below.');
+      if (outcome === 'shared') {
+        setStatus('Shared.');
+        setPostShareKind('card');
+      } else if (outcome === 'unsupported') setStatus('This browser cannot attach the image directly. Download the card, or use X / WhatsApp below.');
     } catch (error) {
       setStatus(errorText(error, 'Sharing was not available. Download the card instead.'));
     } finally {
@@ -366,6 +374,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
             ? 'Caption copied and X opened in a new tab. Attach your downloaded card to the post.'
             : 'Caption copied and WhatsApp opened in a new tab. Attach your downloaded card in the chat.',
         );
+        setPostShareKind('card');
         return;
       }
       if (rendering) {
@@ -378,6 +387,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
         const outcome = await shareCanvasFile(canvas, fileName, caption);
         if (outcome === 'shared') {
           setStatus(platform === 'instagram' ? 'Shared to Instagram from your share sheet.' : 'Shared to TikTok from your share sheet.');
+          setPostShareKind('card');
           return;
         }
         if (outcome === 'cancelled') return;
@@ -389,6 +399,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
           ? 'Card saved and caption copied. Open Instagram, choose the saved image, and paste the caption.'
           : 'Card saved and caption copied. In TikTok, add the saved image as a photo post (Story 9:16 looks best) and paste the caption.',
       );
+      setPostShareKind('card');
     } catch (error) {
       setStatus(errorText(error, 'That did not work. Try downloading the card instead.'));
     } finally {
@@ -401,6 +412,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
     if (recap.state === 'ready' && recap.blob) {
       downloadBlob(recap.blob, recap.fileName);
       setStatus(`Recap PDF downloaded again (${recap.total} pages).`);
+      setPostShareKind('pdf');
       return;
     }
     setRecap({ state: 'working', current: 0, total: totalRecapPages, label: 'Warming up the press…', blob: null, fileName: '' });
@@ -423,6 +435,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
       });
       downloadBlob(result.blob, result.fileName);
       setStatus(`Recap PDF downloaded — ${result.pages} pages, about ${Math.max(0.1, result.blob.size / (1024 * 1024)).toFixed(1)} MB.`);
+      setPostShareKind('pdf');
     } catch (error) {
       setRecap((previous) => ({
         ...previous,
@@ -793,9 +806,8 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
                   <p className="studio-label">Recap video</p>
                   <h3 className="studio-recap-title">The whole year, in motion.</h3>
                   <p className="studio-recap-lead">
-                    Every chapter plays as a {(videoDurationMs / 1000).toFixed(1)}-second reel built for{' '}
-                    {videoFormat === 'portrait' ? 'a phone' : 'a laptop'}, scored with your theme music. Encoded locally — fast on
-                    WebCodecs browsers, with a real-time recorder fallback for the rest.
+                    A {(videoDurationMs / 1000).toFixed(1)}-second recap of all {chapters.length} chapters, set to your theme music
+                    and ready to share.
                   </p>
                 </section>
 
@@ -855,9 +867,9 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
                 {privacyControls(videoBusy)}
 
                 <p className="studio-hint">
-                  <Icon name="info" size={15} /> An opening title, all {chapters.length} chapters with animated transitions and your
-                  track, then a closing card. Saved as MP4 (H.264) when available, otherwise WebM.{' '}
-                  {!videoSupported ? 'Video export isn’t supported in this browser — try Chrome, Edge or Safari.' : ''}
+                  <Icon name="info" size={15} /> An opening title, every chapter with animated transitions and your theme music,
+                  then a closing card. Saved as a video file you can post or send.
+                  {!videoSupported ? ' Video export is not available in this browser.' : ''}
                 </p>
               </div>
 
@@ -921,6 +933,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
           </div>
         )}
       </div>
+      <PostSharePrompt open={postShareKind !== null} kind={postShareKind} onClose={closePostShare} />
     </dialog>
   );
 }

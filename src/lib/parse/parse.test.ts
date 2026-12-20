@@ -380,7 +380,10 @@ describe('validation reports', () => {
     expect(statement.validation.status).toBe('reconciled');
     expect(statement.validation.balanceDelta).toBe(0);
     expect(statement.validation.computedNet).toBe(90);
-    expect(statement.external).toHaveLength(4);
-    expect(statement.external.map((tx) => tx.description)).not.toContain('Spend & Save Withdrawal');
+    expect(statement.external).toHaveLength(3);
+    const externalDescriptions = statement.external.map((tx) => tx.description);
+    expect(externalDescriptions).not.toContain('Spend & Save Withdrawal');
+    expect(externalDescriptions).not.toContain('OWealth Deposit(from Spend & Save)');
+    expect(statement.transactions.find((tx) => tx.description.startsWith('OWealth Deposit'))?.isInternalTransfer).toBe(true);
   });
 });

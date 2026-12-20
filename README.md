@@ -46,18 +46,18 @@ There are five colour palettes. The Wrapped recolours live, and the app remember
 
 | Format | Notes |
 | :-- | :-- |
-| PDF | Text-based OPay statement exports, parsed in the page with `pdfjs-dist`. Password-protected, image-only or damaged PDFs get a readable error instead of a blank screen. |
+| PDF | Text-based OPay statement exports, parsed in the page with `pdfjs-dist`. Locked PDFs ask for their password in a local prompt, then open in the same tab. Image-only or damaged PDFs get a readable error instead of a blank screen. |
 | XLSX / XLS | OPay workbooks, read with SheetJS. |
 | CSV | OPay CSV exports, or the synthetic sample in `public/samples/opay-wrapped-demo-2026.csv`. |
 
-Files are capped at 25 MB. Parsing is deliberately fussy: headers, section labels, dates and amounts are normalised, then every row is checked. Mirrored transfers between your own OPay sections are removed so money is not counted twice. All amounts are handled as integer kobo before formatting. If the statement includes opening and closing balances, the app checks that the maths adds up; if not, it says what it could validate.
+Files are capped at 25 MB. Parsing is deliberately fussy: headers, section labels, dates and amounts are normalised, then every row is checked. Mirrored transfers between your own OPay sections are removed, along with Spend & Save and OWealth savings-pocket moves, so regular spending and income are not distorted. All amounts are handled as integer kobo before formatting. If the statement includes opening and closing balances, the app checks that the maths adds up; if not, it says what it could validate.
 
 ## Privacy, in plain words
 
 - **No backend.** Parsing, analysis, PDF generation and video rendering all run in the browser.
 - **No credentials.** It never asks for your OPay login, PIN, OTP, card number or BVN.
 - **No statement storage.** Statement data lives in memory for the tab only. Palette and music choices are saved as harmless preferences. Refreshing or closing the tab clears the statement.
-- **Very few network calls.** The page loads from GitHub Pages, the author credit links to selimabdulsalam.com, and Deezer is contacted only when you preview or use a theme track. Nothing is sent to either service with your statement data.
+- **Very few network calls.** The page loads from GitHub Pages, the author credit links to selimabdulsalam.com, and Deezer is contacted only when you preview or use a theme track. Nothing is sent to either service with your statement data. There are no analytics or tracking scripts.
 - **Sharing is opt-in.** Nothing leaves the tab until you save a file or tap a share button.
 
 ## Run it locally

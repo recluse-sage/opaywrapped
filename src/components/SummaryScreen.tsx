@@ -192,7 +192,7 @@ export function SummaryScreen({ statement, analysis, onBackToStory, onHome, onSh
               <span className="summary-kpis__label">Transactions</span>
               <strong>{analysis.txCount}</strong>
               <span className="summary-kpis__note">
-                {validation.internalTransactions} mirrored internal rows excluded after pairing
+                {validation.internalTransactions} internal rows excluded (mirrored transfers and savings moves)
               </span>
             </div>
           </section>

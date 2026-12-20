@@ -71,6 +71,8 @@ export interface Transaction extends RawTransaction {
   counterparty: string;
   counterpartyKind: CounterpartyKind;
   isInternalTransfer: boolean;
+  /** True for memo rows the bank's own summary leaves out of the balance. */
+  balanceNeutral?: boolean;
   internalPairId: string | null;
   hasTime: boolean;
   sortKey: number; // UTC ms, date + time (or 00:00:00)

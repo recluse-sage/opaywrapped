@@ -14,6 +14,7 @@ function codedError(code: string, message: string): Error {
 export async function parsePdfBuffer(
   buffer: ArrayBuffer,
   onProgress?: (fraction: number) => void,
+  password?: string,
 ): Promise<RawParseResult> {
   const data = new Uint8Array(buffer);
   let passwordRequested = false;
@@ -23,6 +24,7 @@ export async function parsePdfBuffer(
     const loadingTask = pdfjs.getDocument({
       data,
       useWorkerFetch: false,
+      ...(password ? { password } : {}),
     });
     loadingTask.onPassword = () => {
       passwordRequested = true;
@@ -32,7 +34,10 @@ export async function parsePdfBuffer(
       document = await loadingTask.promise;
     } catch (error) {
       if (passwordRequested || (error as { name?: string })?.name === 'PasswordException') {
-        throw codedError('PASSWORD_PDF', 'This PDF is password-protected.');
+        throw codedError(
+          'PASSWORD_PDF',
+          password ? 'That password did not open this PDF.' : 'This PDF is password-protected.',
+        );
       }
       throw codedError('INVALID_PDF', 'This PDF could not be opened. It may be damaged or not a real PDF.');
     }

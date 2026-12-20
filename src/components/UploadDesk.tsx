@@ -178,7 +178,7 @@ export function UploadDesk({ onFile, onDemo, error, onDismissError, hasSession, 
           </p>
         </div>
         <p className="upload-desk__fineprint">
-          Scanned images and screenshots saved as PDF cannot be read. If a PDF will not open, export Excel or CSV from OPay instead.
+          Scanned images and screenshots saved as PDF cannot be read. A locked PDF can be unlocked with its password when asked.
         </p>
       </div>
     </div>

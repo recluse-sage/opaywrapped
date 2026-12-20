@@ -76,6 +76,7 @@ async function dispatchParse(
   buffer: ArrayBuffer,
   format: FileFormat,
   onProgress?: (fraction: number) => void,
+  password?: string,
 ): Promise<RawParseResult> {
   onProgress?.(0.06);
   if (format === 'csv') {
@@ -91,12 +92,13 @@ async function dispatchParse(
     return result;
   }
   const { parsePdfBuffer } = await import('./pdf');
-  return parsePdfBuffer(buffer, (fraction) => onProgress?.(0.06 + fraction * 0.88));
+  return parsePdfBuffer(buffer, (fraction) => onProgress?.(0.06 + fraction * 0.88), password);
 }
 
 export async function parseStatementFile(
   file: File,
   onProgress?: (fraction: number) => void,
+  options: { password?: string } = {},
 ): Promise<Statement> {
   let format: FileFormat;
   try {
@@ -115,7 +117,7 @@ export async function parseStatementFile(
 
   let raw: RawParseResult;
   try {
-    raw = await dispatchParse(buffer, format, onProgress);
+    raw = await dispatchParse(buffer, format, onProgress, options.password);
   } catch (error) {
     if (error instanceof ParseFailure) throw error;
     const code = parseErrorCode(error);

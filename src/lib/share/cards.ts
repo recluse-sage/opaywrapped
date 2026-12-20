@@ -1131,7 +1131,7 @@ function paintFees(b: Board) {
   const headM = measureWrapped(ctx, headline, textW, { size: headSize, weight: 800, family: 'display', lineHeight: 0.94 });
   const copyM = measureWrapped(ctx, copy, textW, { size: copySize, weight: 450, family: 'body', lineHeight: 1.48 });
   const gapAfterCopy = pick(b, 32, 20, 64);
-  const rowH = pick(b, 152, 108, 208);
+  const rowH = pick(b, 152, 118, 208);
   const statsGap = pick(b, 30, 16, 54);
   const types = fees.types.slice(0, 4);
   const typeRowH = pick(b, 42, 34, 52);
@@ -1178,15 +1178,15 @@ function paintFees(b: Board) {
     if (row > 0) rule(ctx, M, cy, W - M, 'rgba(21,18,42,0.2)', 1);
     if (col === 1) rule(ctx, M + colW, cy + 12, M + colW, cy + rowH - 12, 'rgba(21,18,42,0.2)', 1);
     drawTracked(ctx, cellInfo.label, x, cy + pick(b, 16, 16, 24), { size: pick(b, 12, 10.5, 14.5), color: C.inkSoft, tracking: 1.7, maxWidth: colW - 36 });
-    drawFitLine(ctx, cellInfo.value, x, cy + pick(b, 38, 36, 54), {
-      size: pick(b, 78, 56, 112),
+    drawFitLine(ctx, cellInfo.value, x, cy + pick(b, 38, 32, 54), {
+      size: pick(b, 78, 52, 112),
       weight: 800,
       family: 'display',
       color: C.indigo950,
       maxWidth: colW - 34,
       minSize: 30,
     });
-    drawText(ctx, cellInfo.sub, x, cy + rowH - pick(b, 40, 36, 50), { size: pick(b, 20, 17, 25), weight: 500, color: C.muted, maxWidth: colW - 34 });
+    drawText(ctx, cellInfo.sub, x, cy + rowH - pick(b, 40, 30, 50), { size: pick(b, 20, 17, 25), weight: 500, color: C.muted, maxWidth: colW - 34 });
   });
   const statsBottom = statsY + rowH * 2;
   rule(ctx, M, statsBottom, W - M, C.ink, 1.5);

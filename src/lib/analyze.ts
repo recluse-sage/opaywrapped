@@ -336,7 +336,7 @@ function analyzeHabits(statement: Statement): { habits: HabitAnalysis; activeDay
 }
 
 function analyzeSavings(statement: Statement): SavingsAnalysis {
-  const internal = statement.transactions.filter((tx) => tx.isInternalTransfer);
+  const internal = statement.transactions.filter((tx) => tx.isInternalTransfer && !tx.balanceNeutral);
   const savingsRows = internal.filter((tx) => tx.sectionKind === 'savings');
   const creds: number[] = [];
   const debts: number[] = [];

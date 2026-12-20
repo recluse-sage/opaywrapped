@@ -277,9 +277,10 @@ export function StoryScreen({
     };
   }, [analysis, musicTrack]);
 
-  /* Desktop: gently scale a chapter down (CSS zoom) when the window is too short for it,
-     so every slide lands fully composed without hidden clipped edges. Mobile keeps natural
-     reading size and scrolls vertically. */
+  /* Fit every chapter to its viewport: gently scale a chapter down with CSS zoom when
+     the viewport is too short, on desktop and mobile alike, so mobile Wrapped never
+     scrolls vertically. Mobile rulesets below keep the natural heights close first so
+     the scale stays readable. A second measurement pass guarantees no clipped edge. */
   useEffect(() => {
     const viewport = viewportRef.current;
     const slide = currentSlideRef.current;
@@ -292,14 +293,24 @@ export function StoryScreen({
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(() => {
         inner.style.zoom = '';
-        if (window.innerWidth <= 960) return;
         const cs = window.getComputedStyle(chapter);
         const pad = (Number.parseFloat(cs.paddingTop) || 0) + (Number.parseFloat(cs.paddingBottom) || 0);
-        const available = viewport.clientHeight - pad;
+        const client = viewport.clientHeight;
+        const available = client - pad - 2;
         const natural = inner.getBoundingClientRect().height;
-        if (available > 0 && natural > available + 1) {
-          const scale = Math.max(0.6, Math.min(1, (available - 2) / natural));
-          inner.style.zoom = String(Math.floor(scale * 1000) / 1000);
+        if (available <= 0 || natural <= 0) return;
+        const minScale = window.innerWidth <= 640 ? 0.55 : 0.6;
+        if (natural <= available) return;
+        const initial = Math.max(minScale, Math.min(1, available / natural));
+        inner.style.zoom = String(Math.floor(initial * 1000) / 1000);
+        for (let pass = 0; pass < 3; pass += 1) {
+          const current = Number.parseFloat(inner.style.zoom || '1') || 1;
+          const rendered = inner.getBoundingClientRect().height;
+          const total = Math.max(rendered + pad, chapter.scrollHeight);
+          if (total <= client - 0.5 || current <= minScale) break;
+          const target = Math.max(minScale, current * Math.min(0.995, (client - pad - 1) / Math.max(rendered, 1)));
+          if (target >= current) break;
+          inner.style.zoom = String(Math.floor(target * 1000) / 1000);
         }
       });
     };

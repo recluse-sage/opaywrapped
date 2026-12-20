@@ -316,8 +316,8 @@ export function Landing({ onFile, onDemo, uploadError, onDismissError, hasSessio
                   <div>
                     <h3>Bring the original file here</h3>
                     <p>
-                      Upload the PDF, XLSX or CSV from your email — no screenshots or scans. If your PDF is locked or image-only,
-                      export Excel or CSV instead. Balances are checked first.
+                      Upload the PDF, XLSX or CSV from your email. No screenshots or scans. If your PDF is locked, enter its password
+                      when asked. Image-only PDFs need an Excel or CSV export. Balances are checked first.
                     </p>
                   </div>
                 </li>

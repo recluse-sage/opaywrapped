@@ -36,6 +36,18 @@ export function sectionKindOf(section: string): AccountKind {
 
 const INTERNAL_DESC = /\b(?:owealth|auto[\s-]?save|autosave|target\s+sav|fixed\s+sav|flex\s+sav|vault|transfer\s+to\s+savings|savings?\s+transfer)\b/i;
 
+/**
+ * Savings-pocket movements (OPay Spend & Save, OWealth deposits and auto-save)
+ * are transfers inside the customer's own money, not spending or income.
+ * Interest and rewards stay external because they are new money.
+ */
+const SAVINGS_MOVE_DESC = /\b(?:spend\s*&\s*save|owealth\s+(?:deposit|withdrawal)|auto[\s-]?save|autosave|target\s+sav(?:ings)?|fixed\s+sav(?:ings)?|flex\s+sav(?:ings)?)\b/i;
+const SAVINGS_EARN_DESC = /\b(?:interest|earn(?:ed|ings)?|bonus|reward)\b/i;
+
+function isSavingsPocketMove(row: RawTransaction): boolean {
+  return SAVINGS_MOVE_DESC.test(row.description) && !SAVINGS_EARN_DESC.test(row.description);
+}
+
 function namesMatch(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
@@ -340,9 +352,15 @@ export function finalizeStatement(
     }
   }
 
+  const savingsMoveRows = new Set<number>();
+  deduped.forEach((row, index) => {
+    if (pairMap.has(index) || balanceNeutralRows.has(index)) return;
+    if (isSavingsPocketMove(row)) savingsMoveRows.add(index);
+  });
+
   const transactions: Transaction[] = deduped.map((row, index) => {
     const sectionKind = sectionKindOf(row.section);
-    const isInternalTransfer = pairMap.has(index) || balanceNeutralRows.has(index);
+    const isInternalTransfer = pairMap.has(index) || balanceNeutralRows.has(index) || savingsMoveRows.has(index);
     const category = isInternalTransfer ? 'savings' : categorizeTransaction(row.description, row.direction);
     const cp = extractCounterparty(row.description, category, row.direction);
     const ts = makeSortKey(row.date, row.time);
@@ -354,6 +372,7 @@ export function finalizeStatement(
       counterparty: cp.name,
       counterpartyKind: cp.kind,
       isInternalTransfer,
+      balanceNeutral: balanceNeutralRows.has(index),
       internalPairId: pairIds.get(index) ?? null,
       hasTime: Boolean(row.time),
       sortKey: ts,
@@ -454,19 +473,23 @@ export function finalizeStatement(
   const openingBalance = openingSections.length > 0 ? sumMoney(openingSections.map((s) => s.openingBalance ?? 0)) : null;
   const closingBalance = closingSections.length > 0 ? sumMoney(closingSections.map((s) => s.closingBalance ?? 0)) : null;
   const statementNet = openingBalance != null && closingBalance != null ? roundMoney(closingBalance - openingBalance) : null;
-  const totalIn = sumMoney(external.filter((tx) => tx.direction === 'in').map((tx) => tx.amount));
-  const totalOut = sumMoney(external.filter((tx) => tx.direction === 'out').map((tx) => tx.amount));
-  const computedNet = roundMoney(totalIn - totalOut);
+  /* The consolidated check reconciles the bank ledger: mirrored transfers
+     cancel, while savings-pocket moves stay in because they affect the
+     combined opening-to-closing balance. Wrapped totals use `external`. */
+  const ledgerRows = transactions.filter((tx) => !tx.balanceNeutral);
+  const ledgerIn = sumMoney(ledgerRows.filter((tx) => tx.direction === 'in').map((tx) => tx.amount));
+  const ledgerOut = sumMoney(ledgerRows.filter((tx) => tx.direction === 'out').map((tx) => tx.amount));
+  const computedNet = roundMoney(ledgerIn - ledgerOut);
 
   let balanceDelta: number | null = null;
-  const consolidatedLabelWithExclusions = pairCounter > 0 || balanceNeutralRows.size > 0;
+  const consolidatedLabelWithExclusions = pairCounter > 0 || balanceNeutralRows.size > 0 || savingsMoveRows.size > 0;
   if (statementNet != null) {
     balanceDelta = roundMoney(computedNet - statementNet);
     const ok = summaryTol(computedNet, statementNet);
     if (!ok) {
       warnSections += 1;
       warnings.push(`Consolidated balance check is off by ₦${Math.abs(balanceDelta).toLocaleString('en-NG', { maximumFractionDigits: 2 })}.`);
-    } else if (pairCounter > 0 || balanceNeutralRows.size > 0) {
+    } else if (pairCounter > 0 || balanceNeutralRows.size > 0 || savingsMoveRows.size > 0) {
       reconciledSections += 1;
     }
     checks.push({
@@ -482,15 +505,17 @@ export function finalizeStatement(
   }
 
   const excludedEntryCount = balanceNeutralRows.size;
-  if (pairCounter > 0 || excludedEntryCount > 0) {
+  if (pairCounter > 0 || excludedEntryCount > 0 || savingsMoveRows.size > 0) {
     const sectionNames = [...new Set(transactions.filter((tx) => tx.isInternalTransfer).map((tx) => tx.section).filter(Boolean))];
     const parts: string[] = [];
     if (pairCounter > 0) parts.push(`${pairCounter * 2} mirrored movements${sectionNames.length > 1 ? ` between ${sectionNames.join(' and ')}` : ''}`);
     if (excludedEntryCount > 0) parts.push(`${excludedEntryCount} balance-neutral memo ${excludedEntryCount === 1 ? 'entry' : 'entries'}`);
+    if (savingsMoveRows.size > 0) parts.push(`${savingsMoveRows.size} savings-pocket ${savingsMoveRows.size === 1 ? 'movement' : 'movements'}`);
+    const totalExcluded = pairCounter * 2 + excludedEntryCount + savingsMoveRows.size;
     checks.push({
       id: 'internal-transfers',
-      label: 'Internal transfers are not counted twice',
-      detail: `${parts.join(' and ')} ${pairCounter + excludedEntryCount === 1 ? 'was' : 'were'} left out of money in and money out.`,
+      label: 'Internal transfers and savings moves are not counted twice',
+      detail: `${parts.join(', ')} ${totalExcluded === 1 ? 'was' : 'were'} left out of money in and money out.`,
       status: 'info',
     });
   }

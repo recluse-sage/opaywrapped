@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorScreen, ProcessingScreen, ValidationScreen } from './components/FlowScreens';
 import { Landing } from './components/Landing';
-import { ShareStudio, type ShareStudioMode } from './components/ShareStudio';
-import { SummaryScreen } from './components/SummaryScreen';
-import { StoryScreen } from './components/story/StoryScreen';
+import type { ShareStudioMode } from './components/ShareStudio';
 import { useThemeMusic } from './hooks/useThemeMusic';
 import { analyzeStatement } from './lib/analyze';
 import { DEMO_FILE_NAME } from './lib/demo-data';
@@ -16,6 +14,12 @@ import {
   type FriendlyError,
 } from './lib/parse';
 import type { Analysis, SlideId, Statement } from './lib/types';
+
+/* Heavy screens are code-split so a first visit only downloads the landing bundle. They are
+   prefetched while the statement is processing/validated, so the hand-off feels instant. */
+const StoryScreen = lazy(() => import('./components/story/StoryScreen').then((module) => ({ default: module.StoryScreen })));
+const SummaryScreen = lazy(() => import('./components/SummaryScreen').then((module) => ({ default: module.SummaryScreen })));
+const ShareStudio = lazy(() => import('./components/ShareStudio').then((module) => ({ default: module.ShareStudio })));
 
 type Stage = 'landing' | 'processing' | 'error' | 'validated' | 'story' | 'summary';
 type SessionView = 'validated' | 'story' | 'summary';
@@ -67,6 +71,13 @@ export function App() {
   const [storyIndex, setStoryIndex] = useState(0);
   const [lastView, setLastView] = useState<SessionView>('story');
   const [theme, setTheme] = useState<ThemeId>(() => loadStoredTheme());
+
+  useEffect(() => {
+    if (stage !== 'processing' && stage !== 'validated' && !(stage === 'landing' && statement)) return;
+    void import('./components/story/StoryScreen');
+    void import('./components/SummaryScreen');
+    void import('./components/ShareStudio');
+  }, [stage, statement]);
   const music = useThemeMusic(share !== null);
 
   useEffect(() => {
@@ -347,16 +358,18 @@ export function App() {
 
   return (
     <>
-      {screen}
+      <Suspense fallback={<div className="lazy-screen" aria-hidden="true" />}>{screen}</Suspense>
       {share && statement && analysis ? (
-        <ShareStudio
-          initialSlide={share.slide}
-          initialMode={share.mode}
-          statement={statement}
-          analysis={analysis}
-          music={music}
-          onClose={() => setShare(null)}
-        />
+        <Suspense fallback={null}>
+          <ShareStudio
+            initialSlide={share.slide}
+            initialMode={share.mode}
+            statement={statement}
+            analysis={analysis}
+            music={music}
+            onClose={() => setShare(null)}
+          />
+        </Suspense>
       ) : null}
     </>
   );

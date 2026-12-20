@@ -794,8 +794,8 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
                   <h3 className="studio-recap-title">The whole year, in motion.</h3>
                   <p className="studio-recap-lead">
                     Every chapter plays as a {(videoDurationMs / 1000).toFixed(1)}-second reel built for{' '}
-                    {videoFormat === 'portrait' ? 'a phone' : 'a laptop'}, scored with your theme music. Encoded locally — no
-                    real-time wait.
+                    {videoFormat === 'portrait' ? 'a phone' : 'a laptop'}, scored with your theme music. Encoded locally — fast on
+                    WebCodecs browsers, with a real-time recorder fallback for the rest.
                   </p>
                 </section>
 
@@ -857,7 +857,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
                 <p className="studio-hint">
                   <Icon name="info" size={15} /> An opening title, all {chapters.length} chapters with animated transitions and your
                   track, then a closing card. Saved as MP4 (H.264) when available, otherwise WebM.{' '}
-                  {!videoSupported ? 'This browser cannot encode video — try Chrome, Edge or Safari.' : ''}
+                  {!videoSupported ? 'Video export isn’t supported in this browser — try Chrome, Edge or Safari.' : ''}
                 </p>
               </div>
 

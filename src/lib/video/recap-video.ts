@@ -1343,9 +1343,46 @@ async function pickPlan(format: VideoFormatId): Promise<CodecPlan> {
   throw new Error('This browser cannot encode video. Use the latest Chrome, Edge or Safari.');
 }
 
-export function isVideoRecordingSupported(): boolean {
+function getAudioContextCtor(): typeof AudioContext | undefined {
+  if (typeof window === 'undefined') return undefined;
+  const w = window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext };
+  return w.AudioContext ?? w.webkitAudioContext;
+}
+
+function hasMediaRecorderSupport(): boolean {
   if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+  if (typeof MediaRecorder === 'undefined' || typeof HTMLCanvasElement === 'undefined') return false;
+  const canvas = document.createElement('canvas');
+  if (typeof canvas.captureStream !== 'function') return false;
+  return typeof getAudioContextCtor() !== 'undefined';
+}
+
+function hasWebCodecsSupport(): boolean {
   return typeof VideoEncoder !== 'undefined' && typeof AudioEncoder !== 'undefined' && typeof OfflineAudioContext !== 'undefined';
+}
+
+export function isVideoRecordingSupported(): boolean {
+  return hasWebCodecsSupport() || hasMediaRecorderSupport();
+}
+
+function pickRecorderMime(): string | null {
+  const candidates = [
+    'video/mp4;codecs=avc1.42E01E',
+    'video/mp4;codecs=avc1.42001f',
+    'video/mp4;codecs=avc1.4D401E',
+    'video/webm;codecs=vp9',
+    'video/webm;codecs=vp8',
+    'video/webm',
+    'video/mp4',
+  ];
+  for (const candidate of candidates) {
+    try {
+      if (MediaRecorder.isTypeSupported(candidate)) return candidate;
+    } catch {
+      // keep probing
+    }
+  }
+  return null;
 }
 
 export function recapVideoFileName(statement: Statement, format: VideoFormatId, options: ShareOptions, extension: 'mp4' | 'webm'): string {
@@ -1394,6 +1431,158 @@ function buildFrameSlots(prepared: PreparedVideo, fps: number): FrameSlot[] {
 }
 
 /**
+ * Compatibility path for browsers without WebCodecs (e.g. Safari builds or embedded panels).
+ * Records the same 29 s timeline (opening, all chapters, closing card) in real time with
+ * MediaRecorder + canvas.captureStream and mixes the theme preview through a Web Audio
+ * MediaStreamDestination so the exported file still has sound.
+ */
+async function recordRecapVideoRealtime(input: RecordRecapVideoInput, track: NonNullable<ReturnType<typeof getTrack>>): Promise<RecordedRecapVideo> {
+  const { statement, analysis, options, format, canvas, onProgress, signal } = input;
+  const mime = pickRecorderMime();
+  const AudioCtor = getAudioContextCtor();
+  if (!mime || !AudioCtor || typeof MediaRecorder === 'undefined') {
+    throw new Error('Video export isn’t supported in this browser. Try the latest Chrome, Edge or Safari.');
+  }
+
+  const { width: W, height: H } = VIDEO_FORMATS[format];
+  const prepared = await prepareRecapVideo({ statement, analysis, options, format, width: W, height: H, signal, onProgress });
+  if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
+
+  onProgress?.({ phase: 'preparing', percent: 80, label: `Loading “${track.title}”…` });
+  const audioBuffer = await prepareThemeAudioBuffer(track, prepared.totalMs);
+  if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
+  onProgress?.({ phase: 'preparing', percent: 96, label: 'Setting up the recorder…' });
+
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas is not available in this browser.');
+  drawFrameAt(ctx, prepared, statement, analysis, 0);
+
+  const audioCtx = new AudioCtor();
+  const destination = audioCtx.createMediaStreamDestination();
+  const musicSource = audioCtx.createBufferSource();
+  musicSource.buffer = audioBuffer;
+  musicSource.connect(destination);
+
+  const captured = typeof (canvas as HTMLCanvasElement & { captureStream?: (fps?: number) => MediaStream }).captureStream === 'function'
+    ? canvas.captureStream(30)
+    : null;
+  if (!captured) throw new Error('This browser cannot capture the canvas for video.');
+
+  const stream = new MediaStream([...captured.getVideoTracks(), ...destination.stream.getAudioTracks()]);
+  const recorder = new MediaRecorder(stream, {
+    mimeType: mime,
+    videoBitsPerSecond: format === 'portrait' ? 1_800_000 : 2_200_000,
+    audioBitsPerSecond: 128_000,
+  });
+  const chunks: Blob[] = [];
+  recorder.ondataavailable = (event) => {
+    if (event.data && event.data.size > 0) chunks.push(event.data);
+  };
+
+  let aborted = false;
+  const onAbortSignal = () => {
+    aborted = true;
+  };
+  signal?.addEventListener('abort', onAbortSignal, { once: true });
+  const stopped = new Promise<void>((resolve, reject) => {
+    recorder.onstop = () => resolve();
+    recorder.onerror = () => reject(new Error('The video recorder stopped unexpectedly. Try again.'));
+  });
+
+  let raf = 0;
+  const cleanup = () => {
+    window.cancelAnimationFrame(raf);
+    signal?.removeEventListener('abort', onAbortSignal);
+    try {
+      musicSource.stop();
+    } catch {
+      // already stopped
+    }
+    captured.getTracks().forEach((t) => t.stop());
+    destination.stream.getTracks().forEach((t) => t.stop());
+    void audioCtx.close().catch(() => undefined);
+  };
+
+  try {
+    await audioCtx.resume().catch(() => undefined);
+    recorder.start(800);
+    musicSource.start(0);
+    const startedAt = performance.now();
+    let lastReport = 0;
+
+    await new Promise<void>((resolve, reject) => {
+      const tick = (now: number) => {
+        if (aborted || signal?.aborted) {
+          window.cancelAnimationFrame(raf);
+          reject(new DOMException('Export cancelled', 'AbortError'));
+          return;
+        }
+        const elapsed = Math.min(prepared.totalMs, now - startedAt);
+        drawFrameAt(ctx, prepared, statement, analysis, elapsed);
+        if (now - lastReport > 220 || elapsed >= prepared.totalMs) {
+          lastReport = now;
+          onProgress?.({
+            phase: 'recording',
+            percent: Math.min(100, (elapsed / prepared.totalMs) * 100),
+            label:
+              elapsed >= prepared.totalMs
+                ? 'Finishing the file…'
+                : `${Math.max(0, Math.ceil((prepared.totalMs - elapsed) / 1000))}s left — recording in real time`,
+          });
+        }
+        if (elapsed >= prepared.totalMs) {
+          drawFrameAt(ctx, prepared, statement, analysis, prepared.totalMs);
+          window.setTimeout(() => {
+            if (recorder.state !== 'inactive') recorder.stop();
+          }, 180);
+          return;
+        }
+        raf = window.requestAnimationFrame(tick);
+      };
+      raf = window.requestAnimationFrame(tick);
+      const abortCheck = () => {
+        if (recorder.state !== 'inactive') {
+          try {
+            recorder.stop();
+          } catch {
+            // ignore
+          }
+        }
+      };
+      signal?.addEventListener('abort', abortCheck, { once: true });
+      stopped.then(resolve, reject);
+    });
+
+    if (aborted) throw new DOMException('Export cancelled', 'AbortError');
+    const actualMime = recorder.mimeType || mime;
+    const baseType = actualMime.split(';')[0];
+    const extension: 'mp4' | 'webm' = actualMime.includes('mp4') ? 'mp4' : 'webm';
+    const blob = new Blob(chunks, { type: baseType });
+    if (blob.size === 0) throw new Error('The video file came back empty. Try again in another browser.');
+    cleanup();
+    return {
+      blob,
+      fileName: recapVideoFileName(statement, format, options, extension),
+      mimeType: baseType,
+      extension,
+      durationMs: prepared.totalMs,
+      width: W,
+      height: H,
+    };
+  } catch (error) {
+    try {
+      if (recorder.state !== 'inactive') recorder.stop();
+    } catch {
+      // ignore
+    }
+    cleanup();
+    throw error;
+  }
+}
+
+/**
  * Render and encode the ~29 second recap reel locally. Scenes are composed once,
  * frames are encoded with WebCodecs through Mediabunny (MP4/H.264+AAC where
  * available, otherwise WebM/VP9+Opus) — much faster than real time — and the
@@ -1404,10 +1593,18 @@ export async function recordRecapVideo(input: RecordRecapVideoInput): Promise<Re
   const track = getTrack(musicTrackId);
   if (!track) throw new Error('Pick a theme track before making your video.');
   if (!isVideoRecordingSupported()) {
-    throw new Error('This browser cannot encode video. Use the latest Chrome, Edge or Safari.');
+    throw new Error('Video export isn’t supported in this browser. Try the latest Chrome, Edge or Safari.');
   }
 
-  const plan = await pickPlan(format);
+  let plan: CodecPlan | null = null;
+  if (hasWebCodecsSupport()) {
+    try {
+      plan = await pickPlan(format);
+    } catch {
+      plan = null;
+    }
+  }
+  if (!plan) return recordRecapVideoRealtime(input, track);
   if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
 
   const prepared = await prepareRecapVideo({

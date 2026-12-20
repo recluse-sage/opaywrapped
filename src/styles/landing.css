@@ -311,37 +311,6 @@
   height: auto;
 }
 
-/* Placement is in card-image coordinates (the render is square): the box is 46:36 and pivots on
-   the middle of the brim, so the tilt follows the card's own top edge (~ -5.6deg in the render).
-   The hat spans x 33.7–48.3% and y 14–25.4% — left of the printed wordmark's right shoulder and
-   right of the chip column, clear of the OPay lockup, the edition line and the year. */
-.hero__hat {
-  position: absolute;
-  top: 14%;
-  left: 33.7%;
-  width: 14.6%;
-  height: auto;
-  overflow: visible;
-  transform: rotate(-5.6deg);
-  transform-origin: 50% 92%;
-  pointer-events: none;
-  user-select: none;
-  filter: drop-shadow(0 5px 7px rgba(9, 4, 28, 0.32));
-  animation: hero-hat-bob 5.6s ease-in-out infinite;
-}
-
-@keyframes hero-hat-bob {
-  0%,
-  100% {
-    translate: 0 0;
-    rotate: 0deg;
-  }
-  50% {
-    translate: 0 -3px;
-    rotate: 1.6deg;
-  }
-}
-
 .hero__strip {
   position: absolute;
   z-index: 4;
@@ -2282,11 +2251,4 @@
 .feature:hover .feature-visual__stamp {
   translate: 0 -4px;
   rotate: -2deg;
-}
-
-/* Seasonal hat: keep it still for reduced-motion visitors. */
-@media (prefers-reduced-motion: reduce) {
-  .hero__hat {
-    animation: none;
-  }
 }

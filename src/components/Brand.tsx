@@ -1,7 +1,6 @@
 import type { SVGProps } from 'react';
 import { BRAND } from '../lib/brand';
 import { OPAY_BAR_PATH, OPAY_LETTER_PATHS, OPAY_LOOP_PATH } from '../lib/opay-mark';
-import { SantaHat } from './SantaHat';
 
 type LogoVariant = 'official' | 'light' | 'mono';
 
@@ -72,11 +71,7 @@ export function BrandLockup({ variant = 'official', className, showEdition = tru
       <OPayLogo variant={variant} className="brand-lockup__logo" />
       <span className="brand-lockup__slash" aria-hidden="true" />
       <span className="brand-lockup__name">
-        {/* The hat is absolutely perched on the word only, so the edition mark and credit never move. */}
-        <span className="brand-lockup__word">
-          Wrapped
-          <SantaHat className="brand-lockup__hat" />
-        </span>
+        Wrapped
         {showEdition ? <span className="brand-lockup__edition">’26</span> : null}
       </span>
       {credit ? <AuthorCredit className="brand-lockup__credit" short /> : null}

@@ -1,5 +1,4 @@
 import { BrandLockup, AuthorCredit, OPayLogo } from './Brand';
-import { SantaHat } from './SantaHat';
 import { Asterisk, Icon } from './Icon';
 import { Reveal } from './Motion';
 import { UploadDesk } from './UploadDesk';
@@ -199,7 +198,6 @@ export function Landing({ onFile, onDemo, uploadError, onDismissError, hasSessio
                   fetchPriority="high"
                   decoding="async"
                 />
-                <SantaHat className="hero__hat" />
               </div>
               <div className="hero__strip" aria-hidden="true">
                 <div className="hero__strip-head">

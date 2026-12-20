@@ -403,7 +403,7 @@ table.sr-only {
   font-weight: 560;
 }
 
-/* Brand lockup + Oasis credit */
+/* Brand lockup + author credit */
 .brand-lockup {
   display: inline-flex;
   align-items: center;
@@ -436,6 +436,26 @@ table.sr-only {
   line-height: 1;
 }
 
+/* The word gets its own box so the seasonal hat can perch on its top-right corner without
+   taking layout space or reaching the edition mark sitting beside it. */
+.brand-lockup__word {
+  position: relative;
+  display: inline-block;
+}
+
+.brand-lockup__hat {
+  position: absolute;
+  top: -0.56em;
+  right: 0.02em;
+  width: 1.08em;
+  height: auto;
+  overflow: visible;
+  transform: rotate(9deg);
+  transform-origin: 75% 92%;
+  pointer-events: none;
+  user-select: none;
+}
+
 .brand-lockup__edition {
   font-family: var(--font-mono);
   font-size: 0.64rem;
@@ -449,7 +469,7 @@ table.sr-only {
   margin-left: 2px;
 }
 
-.oasis-credit {
+.author-credit {
   display: inline-flex;
   align-items: baseline;
   gap: 4px;
@@ -461,12 +481,12 @@ table.sr-only {
   white-space: nowrap;
 }
 
-.oasis-credit__prefix {
+.author-credit__prefix {
   opacity: 0.65;
 }
 
-.oasis-credit__link,
-.inline-oasis-link {
+.author-credit__link,
+.inline-author-link {
   color: inherit;
   font-weight: 720;
   text-decoration: underline;
@@ -476,24 +496,24 @@ table.sr-only {
   transition: color var(--dur-fast) var(--ease-out);
 }
 
-.oasis-credit__link:hover,
-.inline-oasis-link:hover {
+.author-credit__link:hover,
+.inline-author-link:hover {
   color: var(--mint-500);
 }
 
-.oasis-credit__url {
+.author-credit__url {
   opacity: 0.62;
   font-weight: 450;
 }
 
-.inline-oasis-link--light,
-.site-footer .oasis-credit__link,
-.privacy .oasis-credit__link {
+.inline-author-link--light,
+.site-footer .author-credit__link,
+.privacy .author-credit__link {
   text-decoration-color: var(--mint-400);
 }
 
-.inline-oasis-link--light:hover,
-.site-footer .oasis-credit__link:hover {
+.inline-author-link--light:hover,
+.site-footer .author-credit__link:hover {
   color: var(--mint-400);
 }
 

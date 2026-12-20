@@ -83,6 +83,23 @@
   margin-left: auto;
 }
 
+/* The palette trigger joins the music and close icons as a plain borderless glyph on the
+   story header: no outline box in any state, just a soft fill on hover / while open.
+   Scoped + specific enough to win over the dark-picker rules in theme-picker.css. */
+.story-header .theme-picker--dark .theme-picker__trigger,
+.story-header .theme-picker--dark .theme-picker__trigger:hover,
+.story-header .theme-picker--dark .theme-picker__trigger[aria-expanded='true'] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--on-dark-muted);
+}
+
+.story-header .theme-picker--dark .theme-picker__trigger:hover,
+.story-header .theme-picker--dark .theme-picker__trigger[aria-expanded='true'] {
+  background: rgba(246, 242, 231, 0.1);
+  color: var(--on-dark);
+}
+
 .story-pill {
   display: inline-flex;
   align-items: center;
@@ -125,14 +142,16 @@
   color: var(--on-dark);
 }
 
+/* Kept borderless like the base icon button so no header control draws a box. */
 .story-icon-btn--framed {
-  border: 1px solid var(--line-dark);
-  color: var(--on-dark);
+  border-color: transparent;
+  color: var(--on-dark-muted);
 }
 
 .story-icon-btn--framed:hover {
-  background: rgba(246, 242, 231, 0.12);
-  border-color: rgba(246, 242, 231, 0.44);
+  background: rgba(246, 242, 231, 0.1);
+  border-color: transparent;
+  color: var(--on-dark);
 }
 
 .story-progress {
@@ -376,15 +395,18 @@
   gap: 0;
 }
 
+/* Share Studio sits with X / WhatsApp / Instagram as four plain icons in the footer — no
+   outline box; only the soft hover fill and the shared focus ring. */
 .story-btn--share {
-  border-color: var(--line-dark);
-  background: rgba(246, 242, 231, 0.04);
-  color: var(--on-dark);
+  border-color: transparent;
+  background: transparent;
+  color: var(--on-dark-muted);
 }
 
 .story-btn--share:hover:not(:disabled) {
-  background: rgba(246, 242, 231, 0.12);
-  border-color: rgba(246, 242, 231, 0.4);
+  background: rgba(246, 242, 231, 0.08);
+  border-color: transparent;
+  color: var(--on-dark);
 }
 
 .story-btn--platform {
@@ -2431,9 +2453,83 @@
 }
 
 .finale__icon-actions {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 13px;
+}
+
+/* Hand-drawn margin note: "save it as a video" sits to the right of the icon pair, rotated
+   like a pen aside; its looser sketch line loops under the share icon and tips up into the
+   video button. Absolutely placed so it never changes the button row or steals clicks. */
+.finale__hint {
+  position: absolute;
+  z-index: 2;
+  left: calc(100% + 12px);
+  top: 50%;
+  translate: 0 -50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.finale__hint-arrow {
+  flex: none;
+  width: 74px;
+  height: 40px;
+  /* Pull the sketch back beneath the share icon so its tip lands on the video button. */
+  margin-left: -62px;
+  overflow: visible;
+  color: var(--mint-300);
+}
+
+.finale__hint-arrow path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.finale__hint-label {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  color: var(--gold-400);
+  white-space: nowrap;
+  rotate: -2.5deg;
+  transform-origin: left center;
+}
+
+/* The sketch line draws in after the action buttons land; the arrowhead follows the tip. */
+.story__slide--current .finale__hint-line {
+  stroke-dasharray: 1;
+  animation: finale-hint-draw 620ms var(--ease-out) 560ms both;
+}
+
+.story__slide--current .finale__hint-head {
+  animation: finale-hint-head 240ms var(--ease-out) 1040ms both;
+}
+
+@keyframes finale-hint-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes finale-hint-head {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .finale__summary-link {
@@ -3280,6 +3376,21 @@
   .finale__actions .btn--icon {
     width: 50px;
     white-space: nowrap;
+  }
+
+  /* Stacked column: hug the two icon buttons so the margin note anchors just right of them. */
+  .finale__icon-actions {
+    align-self: flex-start;
+  }
+
+  /* A slightly shallower swoop keeps the sketch line clear of the summary link underneath. */
+  .finale__hint-arrow {
+    transform: scaleY(0.82);
+    transform-origin: 50% 0%;
+  }
+
+  .finale__hint-label {
+    font-size: 0.7rem;
   }
 
   .finale__summary {

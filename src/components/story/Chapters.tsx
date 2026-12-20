@@ -48,7 +48,7 @@ export function CoverChapter({ statement, analysis }: ChapterProps) {
     <section className="chapter chapter--cover theme-indigo" aria-labelledby="chapter-cover-title">
       <div className="chapter__inner cover">
         <div className="cover__copy">
-          <p className="kicker kicker--gold">OPay Wrapped by Oasis · {statement.period.shortLabel}</p>
+          <p className="kicker kicker--gold">OPay Wrapped by Selim Abdulsalam · {statement.period.shortLabel}</p>
           <h2 className="cover__title" id="chapter-cover-title">
             {name ? (
               <>
@@ -600,7 +600,7 @@ export function PersonalityChapter({ statement, analysis }: ChapterProps) {
               ))}
             </ul>
             <span className="personality__plaque-serial">
-              Money personality · {statement.period.yearLabel} · OPay Wrapped by Oasis
+              Money personality · {statement.period.yearLabel} · OPay Wrapped by Selim Abdulsalam
             </span>
           </div>
         </div>
@@ -695,6 +695,19 @@ export function FinaleChapter({ statement, analysis, onShare, onOpenSummary, onO
               >
                 <Icon name="share" size={20} />
               </button>
+              {/* Hand-drawn margin note pointing back at the video export button. Decorative:
+                  the button already carries its own aria-label. */}
+              <span className="finale__hint" aria-hidden="true">
+                <svg className="finale__hint-arrow" viewBox="0 0 74 40" focusable="false">
+                  <path
+                    className="finale__hint-line"
+                    pathLength={1}
+                    d="M70 20 C68 40 64 56 50 60 C36 65 15 64 0 55 C-8 50 -14 46 -20 43"
+                  />
+                  <path className="finale__hint-head" d="M-20 43 L-14 52 M-20 43 L-9 42.4" />
+                </svg>
+                <span className="finale__hint-label">save it as a video</span>
+              </span>
             </div>
           </div>
           <button type="button" className="text-link finale__summary-link" onClick={onOpenSummary}>

@@ -1320,7 +1320,7 @@
   overflow-wrap: anywhere;
 }
 
-.summary-oasis-link {
+.summary-author-link {
   color: var(--on-dark);
   font-weight: 700;
   text-decoration: underline;
@@ -1328,7 +1328,7 @@
   text-underline-offset: 3px;
 }
 
-.summary-oasis-link:hover {
+.summary-author-link:hover {
   color: var(--mint-300);
 }
 
@@ -1359,15 +1359,15 @@
   color: var(--mint-300);
 }
 
-.summary-footer .oasis-credit {
+.summary-footer .author-credit {
   font-size: 0.8rem;
 }
 
-.summary-footer .oasis-credit__link {
+.summary-footer .author-credit__link {
   text-decoration-color: var(--mint-400);
 }
 
-.summary-footer .oasis-credit__link:hover {
+.summary-footer .author-credit__link:hover {
   color: var(--mint-400);
 }
 

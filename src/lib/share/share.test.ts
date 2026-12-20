@@ -102,11 +102,11 @@ describe('masking', () => {
 });
 
 describe('captions', () => {
-  it('credits Oasis with the creator URL and marks the product unofficial', () => {
+  it('credits Selim Abdulsalam with the creator URL and marks the product unofficial', () => {
     const caption = buildCaption(statement, analysis, 'finale', open);
     expect(caption).toContain(BRAND.creatorUrl);
     expect(caption).toContain('unofficial');
-    expect(caption).toContain('OPay Wrapped by Oasis');
+    expect(caption).toContain('OPay Wrapped by Selim Abdulsalam');
     expect(caption).toContain('sample demo');
   });
 

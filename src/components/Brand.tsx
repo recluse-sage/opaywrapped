@@ -1,6 +1,7 @@
 import type { SVGProps } from 'react';
 import { BRAND } from '../lib/brand';
 import { OPAY_BAR_PATH, OPAY_LETTER_PATHS, OPAY_LOOP_PATH } from '../lib/opay-mark';
+import { SantaHat } from './SantaHat';
 
 type LogoVariant = 'official' | 'light' | 'mono';
 
@@ -29,29 +30,30 @@ export function OPayLogo({ variant = 'official', className, ...rest }: OPayLogoP
   );
 }
 
-interface OasisCreditProps {
+interface AuthorCreditProps {
   className?: string;
   prefix?: string;
-  /** Kept for compatibility; the credit no longer repeats the domain next to the Oasis link. */
+  /** Kept for compatibility; the credit no longer repeats the domain next to the author link. */
   short?: boolean;
 }
 
 /**
- * The Oasis credit. Clicking "Oasis" always opens selimabdulsalam.com in a new tab.
+ * The author credit. Clicking "Selim Abdulsalam" always opens selimabdulsalam.com
+ * in a new tab.
  */
-export function OasisCredit({ className, prefix = 'by' }: OasisCreditProps) {
+export function AuthorCredit({ className, prefix = 'by' }: AuthorCreditProps) {
   return (
-    <span className={['oasis-credit', className].filter(Boolean).join(' ')}>
-      {prefix ? <span className="oasis-credit__prefix">{prefix} </span> : null}
+    <span className={['author-credit', className].filter(Boolean).join(' ')}>
+      {prefix ? <span className="author-credit__prefix">{prefix} </span> : null}
       <a
-        className="oasis-credit__link"
+        className="author-credit__link"
         href={BRAND.creatorUrl}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label="Oasis — open selimabdulsalam.com in a new tab"
-        title="Oasis — selimabdulsalam.com"
+        aria-label="Selim Abdulsalam — open selimabdulsalam.com in a new tab"
+        title="Selim Abdulsalam — selimabdulsalam.com"
       >
-        Oasis
+        Selim Abdulsalam
       </a>
     </span>
   );
@@ -70,10 +72,14 @@ export function BrandLockup({ variant = 'official', className, showEdition = tru
       <OPayLogo variant={variant} className="brand-lockup__logo" />
       <span className="brand-lockup__slash" aria-hidden="true" />
       <span className="brand-lockup__name">
-        Wrapped
+        {/* The hat is absolutely perched on the word only, so the edition mark and credit never move. */}
+        <span className="brand-lockup__word">
+          Wrapped
+          <SantaHat className="brand-lockup__hat" />
+        </span>
         {showEdition ? <span className="brand-lockup__edition">’26</span> : null}
       </span>
-      {credit ? <OasisCredit className="brand-lockup__credit" short /> : null}
+      {credit ? <AuthorCredit className="brand-lockup__credit" short /> : null}
     </span>
   );
 }

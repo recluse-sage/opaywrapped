@@ -14,6 +14,7 @@ import {
   whatsappIntentUrl,
   xIntentUrl,
 } from '../../lib/share/export';
+import type { ThemeMusicController } from '../../hooks/useThemeMusic';
 import type { ThemeId } from '../../lib/themes';
 import type { Analysis, SlideId, Statement, StoryChapter } from '../../lib/types';
 import { BrandLockup } from '../Brand';
@@ -78,6 +79,7 @@ interface StoryScreenProps {
   paused?: boolean;
   theme: ThemeId;
   onThemeChange: (theme: ThemeId) => void;
+  music: ThemeMusicController;
   onShare: (slide: SlideId) => void;
   onOpenSummary: () => void;
   onOpenRecap: () => void;
@@ -101,6 +103,7 @@ export function StoryScreen({
   paused = false,
   theme,
   onThemeChange,
+  music,
   onShare,
   onOpenSummary,
   onOpenRecap,
@@ -405,7 +408,7 @@ export function StoryScreen({
   return (
     <div className="story" role="region" aria-label="OPay Wrapped story" data-theme={theme}>
       <h1 className="sr-only">
-        OPay Wrapped by Oasis{personName ? ` for ${personName}` : ''} — {statement.period.label}
+        OPay Wrapped by Selim Abdulsalam{personName ? ` for ${personName}` : ''} — {statement.period.label}
       </h1>
 
       <header className="story-header">
@@ -425,12 +428,14 @@ export function StoryScreen({
           </button>
           <button
             type="button"
-            className="story-icon-btn story-icon-btn--framed"
+            className={`story-icon-btn story-icon-btn--music${music.track ? ' has-track' : ' needs-track'}`}
             onClick={() => setMusicOpen(true)}
-            aria-label="Play the Wrapped soundtrack"
-            title="Play the Wrapped soundtrack"
+            aria-label={music.track ? `Theme music: ${music.track.title} by ${music.track.artist}. Change track` : 'Choose your theme music'}
+            title={music.track ? `Theme music: ${music.track.title} — ${music.track.artist}` : 'Choose your theme music'}
+            aria-haspopup="dialog"
           >
             <Icon name="music" size={18} />
+            {music.playing ? <span className="story-music-dot" aria-hidden="true" /> : null}
           </button>
           <ThemePicker theme={theme} onChange={onThemeChange} tone="dark" onOpenChange={setPaletteOpen} />
           <button type="button" className="story-icon-btn" onClick={onExit} aria-label="Exit Wrapped and go back to the home page" title="Exit">
@@ -552,7 +557,7 @@ export function StoryScreen({
         </p>
       </footer>
 
-      {musicOpen ? <MusicModal onClose={() => setMusicOpen(false)} /> : null}
+      {musicOpen ? <MusicModal music={music} onClose={() => setMusicOpen(false)} /> : null}
     </div>
   );
 }

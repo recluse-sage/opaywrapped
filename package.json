@@ -1,9 +1,9 @@
 {
-  "name": "opay-wrapped-by-oasis",
+  "name": "opay-wrapped",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "OPay Wrapped by Oasis — an unofficial, local-first year-in-money experience. Your statement stays on your device. Built by Oasis at selimabdulsalam.com.",
+  "description": "A local-first web app built with Vite, React and TypeScript.",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
@@ -19,6 +19,7 @@
     "@fontsource-variable/instrument-sans": "^5.3.1",
     "@fontsource/dm-mono": "^5.3.1",
     "jspdf": "^4.2.1",
+    "mediabunny": "^1.66.8",
     "papaparse": "^5.7.2",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
@@ -37,5 +38,6 @@
     "typescript": "^5.9.0",
     "vite": "^8.4.4",
     "vitest": "^4.0.0"
-  }
+  },
+  "license": "MIT"
 }

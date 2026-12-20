@@ -311,18 +311,18 @@
   text-wrap: balance;
 }
 
-.studio__recap-art .oasis-credit {
+.studio__recap-art .author-credit {
   margin-top: 6px;
   font-size: 0.85rem;
   color: var(--on-dark-muted);
 }
 
-.studio__recap-art .oasis-credit__link {
+.studio__recap-art .author-credit__link {
   color: var(--on-dark);
   text-decoration-color: var(--mint-400);
 }
 
-.studio__recap-art .oasis-credit__link:hover {
+.studio__recap-art .author-credit__link:hover {
   color: var(--mint-300);
 }
 
@@ -823,7 +823,7 @@
   color: var(--muted);
 }
 
-.studio-foot .oasis-credit__link {
+.studio-foot .author-credit__link {
   color: var(--ink);
 }
 
@@ -1299,4 +1299,50 @@
   .studio__video-rec {
     animation: none;
   }
+}
+
+/* Theme music in the recap video panel ------------------------------------ */
+
+.studio-music-helper {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  padding: 9px 11px;
+  background: var(--gold-100);
+  border: 1px solid var(--ink);
+  font-size: 0.78rem;
+  font-weight: 560;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.studio-music-helper .icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.studio-music-picked {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 620;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.studio-music-picked__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mint-500);
+}
+
+.studio-music-picked span:last-child {
+  font-weight: 450;
+  color: var(--muted);
 }

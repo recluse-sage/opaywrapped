@@ -253,10 +253,10 @@ try {
   const homeBtn = page.locator('.summary-footer button', { hasText: /home|start over|back to home/i }).first();
   report.summaryButtons = await page.locator('.summary-page button').allInnerTexts().then((t) => [...new Set(t.map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean))].slice(-14));
 
-  /* Oasis links audit */
-  report.oasisLinks = await page.evaluate(() =>
+  /* Author links audit */
+  report.authorLinks = await page.evaluate(() =>
     [...document.querySelectorAll('a')]
-      .filter((a) => /oasis/i.test(a.textContent || '') || a.className.includes('oasis'))
+      .filter((a) => /selim abdulsalam/i.test(a.textContent || '') || a.className.includes('author-'))
       .map((a) => ({ text: (a.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60), href: a.getAttribute('href'), target: a.getAttribute('target') })),
   );
 } catch (error) {

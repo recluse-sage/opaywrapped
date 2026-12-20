@@ -445,7 +445,90 @@ export interface ChromeOpts {
   periodLabel: string;
 }
 
-/** Top bar: official OPay logo + Wrapped + by Oasis, with a right-hand section label. */
+/* Seasonal festive accent drawn on the Wrapped wordmark in card / PDF / video chrome. Fixed
+   palette so the hat stays recognisably Santa on every edition background (matches SantaHat.tsx). */
+const SANTA = {
+  red: '#D74332',
+  redDeep: '#B32E25',
+  redLight: '#EE6450',
+  cream: '#FFF9EE',
+  ink: '#15122A',
+} as const;
+
+let santaCrownPath: Path2D | null = null;
+
+function drawChromeSantaHat(ctx: Ctx, anchorX: number, anchorY: number, width: number): void {
+  if (typeof Path2D === 'undefined') return;
+  if (!santaCrownPath) {
+    santaCrownPath = new Path2D(
+      'M8.1 26.7C7.9 16.4 12.9 6.2 22.8 4.7C29.2 3.7 34.8 6 38 10.2C36.5 14.3 32.9 16.1 30.5 18.3C32.7 20.1 34.7 23.5 35.7 26.7Z',
+    );
+  }
+  const crown = santaCrownPath;
+  ctx.save();
+  ctx.translate(anchorX, anchorY);
+  ctx.rotate(0.15);
+  const k = width / 46;
+  ctx.scale(k, k);
+  ctx.translate(-23, -33.2);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = SANTA.ink;
+
+  ctx.fillStyle = SANTA.red;
+  ctx.fill(crown);
+  ctx.fillStyle = SANTA.redDeep;
+  ctx.beginPath();
+  ctx.moveTo(30.5, 18.8);
+  ctx.bezierCurveTo(32.6, 20.6, 34.6, 23.6, 35.4, 26.7);
+  ctx.lineTo(33.4, 26.7);
+  ctx.bezierCurveTo(32.6, 23.9, 31.4, 21.3, 29.8, 18.8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(24.6, 6.3);
+  ctx.bezierCurveTo(26.7, 9.4, 28, 12.8, 28.4, 16.8);
+  ctx.strokeStyle = SANTA.redDeep;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = SANTA.redLight;
+  ctx.beginPath();
+  ctx.moveTo(12.2, 21.2);
+  ctx.bezierCurveTo(13.1, 13.6, 17, 8.4, 22.4, 6.5);
+  ctx.bezierCurveTo(18.5, 9.4, 15.8, 14, 14.5, 21.6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = SANTA.ink;
+  ctx.lineWidth = 2.2;
+  ctx.stroke(crown);
+
+  ctx.beginPath();
+  ctx.roundRect(3.4, 26, 39.2, 7.2, 3.5);
+  ctx.fillStyle = SANTA.cream;
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(12.6, 29.7);
+  ctx.lineTo(14.8, 29.7);
+  ctx.moveTo(31.2, 29.7);
+  ctx.lineTo(33.4, 29.7);
+  ctx.strokeStyle = 'rgba(21, 18, 42, 0.28)';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(39.3, 13.3, 4.1, 0, Math.PI * 2);
+  ctx.fillStyle = SANTA.cream;
+  ctx.fill();
+  ctx.strokeStyle = SANTA.ink;
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Top bar: official OPay logo + Wrapped + by Selim Abdulsalam, with a right-hand section label. */
 export function drawChromeHeader(ctx: Ctx, W: number, M: number, y: number, opts: ChromeOpts): void {
   const { onDark, rightLabel } = opts;
   const ink = onDark ? C.onDark : C.indigo900;
@@ -457,18 +540,20 @@ export function drawChromeHeader(ctx: Ctx, W: number, M: number, y: number, opts
   x += 22;
   drawText(ctx, 'Wrapped', x, y + 1, { size: 28, weight: 800, family: 'display', color: ink });
   setFont(ctx, 28, 800, 'display');
-  x += ctx.measureText('Wrapped').width + 14;
+  const wrappedW = ctx.measureText('Wrapped').width;
+  drawChromeSantaHat(ctx, x + wrappedW * 0.72, y + 2.6, 24);
+  x += wrappedW + 14;
   drawText(ctx, 'by', x, y + 10, { size: 15, weight: 500, family: 'body', color: muted });
   setFont(ctx, 15, 500, 'body');
   x += ctx.measureText('by').width + 6;
-  drawText(ctx, 'Oasis', x, y + 10, { size: 15, weight: 650, family: 'body', color: ink });
+  drawText(ctx, 'Selim Abdulsalam', x, y + 10, { size: 15, weight: 650, family: 'body', color: ink });
   setFont(ctx, 15, 650, 'body');
-  const oasisW = ctx.measureText('Oasis').width;
-  fillRect(ctx, x, y + 27, oasisW, 1.6, C.mint);
-  drawTracked(ctx, rightLabel, W - M, y + 9, { size: 12, tracking: 1.9, color: muted, align: 'right', maxWidth: Math.max(180, W - M - (x + oasisW + 26)) });
+  const authorW = ctx.measureText('Selim Abdulsalam').width;
+  fillRect(ctx, x, y + 27, authorW, 1.6, C.mint);
+  drawTracked(ctx, rightLabel, W - M, y + 9, { size: 12, tracking: 1.9, color: muted, align: 'right', maxWidth: Math.max(180, W - M - (x + authorW + 26)) });
 }
 
-/** Bottom brand strip. The Oasis credit and URL match the website's credit link. */
+/** Bottom brand strip. Product name + author credit URL match the website's credit link. */
 export function drawChromeFooter(ctx: Ctx, W: number, H: number, M: number, onDark: boolean): void {
   const ink = onDark ? C.onDarkMuted : C.muted;
   const strong = onDark ? C.onDark : C.ink;
@@ -478,17 +563,17 @@ export function drawChromeFooter(ctx: Ctx, W: number, H: number, M: number, onDa
   drawText(ctx, 'OPay Wrapped by', M, textY, { size: 18, weight: 600, family: 'body', color: strong });
   setFont(ctx, 18, 600, 'body');
   const byW = ctx.measureText('OPay Wrapped by').width;
-  const oasisX = M + byW + 7;
-  drawText(ctx, 'Oasis', oasisX, textY, { size: 18, weight: 700, family: 'body', color: strong });
+  const authorX = M + byW + 7;
+  drawText(ctx, 'Selim Abdulsalam', authorX, textY, { size: 18, weight: 700, family: 'body', color: strong });
   setFont(ctx, 18, 700, 'body');
-  const oasisW = ctx.measureText('Oasis').width;
-  fillRect(ctx, oasisX, textY + 21, oasisW, 2, onDark ? C.mint : C.mint500);
+  const authorW = ctx.measureText('Selim Abdulsalam').width;
+  fillRect(ctx, authorX, textY + 21, authorW, 2, onDark ? C.mint : C.mint500);
   drawTracked(ctx, 'selimabdulsalam.com · unofficial', W - M, textY + 4, {
     size: 11.5,
     tracking: 1.6,
     color: ink,
     align: 'right',
-    maxWidth: W - M - (oasisX + oasisW + 26),
+    maxWidth: W - M - (authorX + authorW + 26),
   });
 }
 

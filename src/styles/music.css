@@ -1,9 +1,9 @@
 /* ========================================================================== */
-/* Wrapped soundtrack mini player                                             */
+/* Theme-music picker + mini player                                            */
 /* ========================================================================== */
 
 .music-modal {
-  width: min(440px, calc(100vw - 28px));
+  width: min(480px, calc(100vw - 28px));
   max-width: none;
   padding: 0;
   margin: auto;
@@ -33,7 +33,7 @@
 }
 
 .music-modal__body {
-  padding: 16px 16px 14px;
+  padding: 18px 18px 15px;
 }
 
 .music-modal__head {
@@ -41,7 +41,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .music-modal__eyebrow {
@@ -56,24 +56,34 @@
 
 .music-modal__title {
   font-family: var(--font-display);
-  font-size: 1.6rem;
+  font-size: clamp(1.55rem, 5vw, 1.9rem);
   font-weight: 780;
-  line-height: 1;
+  line-height: 0.98;
   letter-spacing: -0.02em;
   color: var(--ink);
 }
 
 .music-modal__artist {
-  margin-top: 4px;
-  font-size: 0.86rem;
-  font-weight: 560;
-  color: var(--ink-soft);
+  margin-top: 7px;
+  max-width: 44ch;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--muted);
 }
 
 .music-modal__close {
   flex: none;
-  border: 1px solid var(--border-strong);
-  color: var(--ink);
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--muted);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
 
 .music-modal__close:hover {
@@ -81,51 +91,319 @@
   color: var(--ink);
 }
 
-.music-modal__frame {
-  aspect-ratio: 16 / 9;
-  border: 1.5px solid var(--ink);
-  border-radius: 1px;
-  background: #0b0916;
-  overflow: hidden;
-  box-shadow: 4px 4px 0 var(--gold-400);
+/* Track list -------------------------------------------------------------- */
+
+.music-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.music-modal__frame iframe {
-  display: block;
+.music-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 26px auto;
+  align-items: center;
+  gap: 10px;
   width: 100%;
-  height: 100%;
-  border: 0;
+  min-height: 54px;
+  padding: 8px 12px 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--paper-bright);
+  color: var(--ink);
+  text-align: left;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
 }
+
+.music-track:hover:not(:disabled) {
+  background: var(--paper);
+  border-color: var(--ink-soft);
+}
+
+.music-track:active:not(:disabled) {
+  transform: translate(1px, 1px);
+}
+
+.music-track:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.music-track.is-selected {
+  border-color: var(--ink);
+  background: var(--paper);
+  box-shadow: inset 4px 0 0 var(--mint-400);
+}
+
+.music-track:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow:
+    0 0 0 2px var(--paper-bright),
+    0 0 0 5px var(--ring);
+}
+
+.music-track__index {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.music-track.is-selected .music-track__index {
+  color: var(--indigo-900);
+}
+
+.music-track__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.music-track__copy strong {
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 730;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.music-track__copy span {
+  font-size: 0.74rem;
+  line-height: 1.3;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.music-track__state {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  color: var(--indigo-900);
+}
+
+.music-track.is-selected .music-track__state {
+  color: var(--indigo-950);
+}
+
+.music-picker__spinner {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--ink) 20%, transparent);
+  border-top-color: var(--indigo-900);
+  animation: music-spin 700ms linear infinite;
+}
+
+@keyframes music-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.music-track__bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  width: 14px;
+  height: 15px;
+}
+
+.music-track__bars i {
+  flex: 1;
+  min-height: 3px;
+  background: var(--mint-500);
+  transform-origin: bottom;
+  animation: music-bar 720ms ease-in-out infinite alternate;
+}
+
+.music-track__bars i:nth-child(2) {
+  animation-delay: 160ms;
+}
+
+.music-track__bars i:nth-child(3) {
+  animation-delay: 320ms;
+}
+
+@keyframes music-bar {
+  from {
+    height: 25%;
+  }
+  to {
+    height: 100%;
+  }
+}
+
+.music-picker--compact .music-track {
+  min-height: 46px;
+  padding: 6px 10px 6px 9px;
+  grid-template-columns: 22px minmax(0, 1fr) 24px auto;
+  gap: 8px;
+}
+
+.music-picker--compact .music-track__copy strong {
+  font-size: 0.88rem;
+}
+
+.music-picker--compact .music-track__copy span {
+  font-size: 0.69rem;
+}
+
+/* Footer / helper states -------------------------------------------------- */
 
 .music-modal__foot {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 13px;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px dashed var(--border-strong);
 }
 
-.music-modal__foot p {
+.music-modal__foot > p {
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  font-size: 0.74rem;
+  margin: 0;
+  font-size: 0.72rem;
   line-height: 1.45;
   color: var(--muted);
 }
 
-.music-modal__foot p .icon {
+.music-modal__foot .icon {
   flex: none;
   margin-top: 2px;
 }
 
-.music-modal__link {
-  align-self: flex-start;
-  font-size: 0.82rem;
-  color: var(--ink);
+.music-modal__helper {
+  color: var(--ink-soft) !important;
+  font-weight: 560;
+}
+
+.music-modal__helper .icon {
+  color: var(--mint-500);
+}
+
+.music-modal__selected {
+  color: var(--ink) !important;
+  font-weight: 560;
+}
+
+.music-modal__selected strong {
+  font-weight: 700;
+}
+
+.music-modal__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--mint-500);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mint-400) 35%, transparent);
+}
+
+.music-modal__error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  background: var(--error-bg);
+  color: var(--error);
+  border-radius: var(--radius-xs);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.music-modal__error .icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+@media (max-width: 420px) {
+  .music-modal__body {
+    padding: 16px 14px 13px;
+  }
+
+  .music-modal__head {
+    margin-bottom: 12px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .music-modal {
+    animation: none;
+  }
+
+  .music-track__bars i,
+  .music-modal__dot,
+  .music-picker__spinner {
+    animation: none;
+  }
+}
+
+/* Story header music button (borderless like the other icon actions) ------- */
+
+.story-icon-btn--music {
+  position: relative;
+}
+
+.story-icon-btn--music.has-track {
+  color: var(--mint-300);
+}
+
+.story-icon-btn--music.needs-track .icon {
+  animation: story-music-nudge 3.4s ease-in-out infinite;
+}
+
+@keyframes story-music-nudge {
+  0%,
+  86%,
+  100% {
+    transform: rotate(0deg);
+  }
+  90% {
+    transform: rotate(-10deg);
+  }
+  94% {
+    transform: rotate(8deg);
+  }
+}
+
+.story-music-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mint-400);
+  box-shadow: 0 0 0 2px var(--indigo-950);
+  animation: story-music-dot 1.3s ease-in-out infinite;
+}
+
+@keyframes story-music-dot {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-icon-btn--music.needs-track .icon,
+  .story-music-dot {
     animation: none;
   }
 }

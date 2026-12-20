@@ -228,7 +228,7 @@ for (let p = 1; p <= pageCount; p += 1) {
   doc.setPage(p);
   setFont(7.5, 'normal');
   doc.text(`Page ${p} of ${pageCount}`, pageW - 44, pageH - 28, { align: 'right' });
-  doc.text('Synthetic demo statement generated for OPay Wrapped by Oasis. Not a real OPay document.', 44, pageH - 28);
+  doc.text('Synthetic demo statement generated for OPay Wrapped by Selim Abdulsalam. Not a real OPay document.', 44, pageH - 28);
 }
 const pdfBytes = doc.output('arraybuffer');
 fs.writeFileSync(path.join(fixturesDir, 'opay-wrapped-demo-2026.pdf'), Buffer.from(pdfBytes));

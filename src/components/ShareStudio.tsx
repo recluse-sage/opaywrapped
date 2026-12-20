@@ -27,9 +27,11 @@ import {
   VIDEO_FORMAT_ORDER,
   type VideoFormatId,
 } from '../lib/video/recap-video';
+import type { ThemeMusicController } from '../hooks/useThemeMusic';
 import type { Analysis, ShareOptions, SlideId, Statement } from '../lib/types';
-import { OasisCredit } from './Brand';
+import { AuthorCredit } from './Brand';
 import { Asterisk, Icon, type IconName } from './Icon';
+import { MusicPicker } from './MusicPicker';
 
 export type ShareStudioMode = 'card' | 'recap' | 'video';
 
@@ -38,6 +40,7 @@ interface ShareStudioProps {
   initialMode?: ShareStudioMode;
   statement: Statement;
   analysis: Analysis;
+  music: ThemeMusicController;
   onClose: () => void;
 }
 
@@ -78,7 +81,7 @@ function errorText(error: unknown, fallback: string): string {
   return fallback;
 }
 
-export function ShareStudio({ initialSlide, initialMode = 'card', statement, analysis, onClose }: ShareStudioProps) {
+export function ShareStudio({ initialSlide, initialMode = 'card', statement, analysis, music, onClose }: ShareStudioProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewUrlRef = useRef<string | null>(null);
@@ -148,8 +151,9 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
   const requestClose = useCallback(() => {
     if (closedRef.current) return;
     closedRef.current = true;
+    music.pause();
     onClose();
-  }, [onClose]);
+  }, [music, onClose]);
 
   const closeDialog = useCallback(() => {
     const dialog = dialogRef.current;
@@ -170,10 +174,13 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
         const blob = await canvasToBlob(canvas);
         if (cancelled) return;
         canvasRef.current = canvas;
-        if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
         const url = URL.createObjectURL(blob);
+        const previous = previewUrlRef.current;
         previewUrlRef.current = url;
         setPreviewUrl(url);
+        // Let React swap the <img> src to the fresh blob before releasing the old URL,
+        // so aspect-ratio switches never flash a broken image.
+        if (previous) window.setTimeout(() => URL.revokeObjectURL(previous), 600);
         setRendering(false);
       })
       .catch((error: unknown) => {
@@ -203,7 +210,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
     }
     setVideo({ phase: 'idle', percent: 0, label: '' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [options, videoFormat, statement, analysis]);
+  }, [options, videoFormat, statement, analysis, music.trackId]);
 
   /* Draw an opening-frame poster on the canvas while the video tab is idle. */
   useEffect(() => {
@@ -230,29 +237,35 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
       setStatus(`Recap video downloaded again (${video.fileName}).`);
       return;
     }
+    if (!music.trackId) {
+      setVideo({ phase: 'error', percent: 0, label: '', error: 'Pick a theme track for your video first.' });
+      return;
+    }
     const canvas = videoCanvasRef.current;
     if (!canvas) {
       setVideo({ phase: 'error', percent: 0, label: '', error: 'The video preview is not ready yet. Try closing and reopening this tab.' });
       return;
     }
     if (!videoSupported) {
-      setVideo({ phase: 'error', percent: 0, label: '', error: 'This browser cannot record video. Try Chrome, Edge or Safari.' });
+      setVideo({ phase: 'error', percent: 0, label: '', error: 'This browser cannot encode video. Try Chrome, Edge or Safari.' });
       return;
     }
     if (videoUrlRef.current) {
       URL.revokeObjectURL(videoUrlRef.current);
       videoUrlRef.current = null;
     }
+    music.pause();
     const controller = new AbortController();
     videoAbortRef.current = controller;
     setStatus('');
-    setVideo({ phase: 'preparing', percent: 0, label: 'Rendering the chapters…' });
+    setVideo({ phase: 'preparing', percent: 0, label: 'Composing the chapters…' });
     try {
       const recorded = await recordRecapVideo({
         statement,
         analysis,
         options,
         format: videoFormat,
+        musicTrackId: music.trackId,
         canvas,
         signal: controller.signal,
         onProgress: (progress) => {
@@ -268,7 +281,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
         blob: recorded.blob,
         fileName: recorded.fileName,
         url,
-        meta: `${VIDEO_FORMATS[videoFormat].label} · ${VIDEO_FORMATS[videoFormat].ratio} · ${Math.round(recorded.durationMs / 1000)}s · .${recorded.extension}`,
+        meta: `${VIDEO_FORMATS[videoFormat].label} · ${VIDEO_FORMATS[videoFormat].ratio} · ${recorded.width}×${recorded.height} · ${(recorded.durationMs / 1000).toFixed(1)}s · .${recorded.extension}`,
         error: undefined,
       });
       downloadBlob(recorded.blob, recorded.fileName);
@@ -276,14 +289,14 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
     } catch (error) {
       if ((error as DOMException | null)?.name === 'AbortError') {
         setVideo({ phase: 'idle', percent: 0, label: '' });
-        setStatus('Recording cancelled. Nothing was saved.');
+        setStatus('Export cancelled. Nothing was saved.');
         return;
       }
       setVideo({
         phase: 'error',
         percent: 0,
         label: '',
-        error: errorText(error, 'The recap video could not be recorded in this browser.'),
+        error: errorText(error, 'The recap video could not be encoded in this browser.'),
       });
     } finally {
       videoAbortRef.current = null;
@@ -599,16 +612,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
                     </button>
                   </div>
                   <textarea id="studio-caption" className="studio-caption" readOnly rows={4} value={caption} />
-                  <p className="studio-hint">
-                    <Icon name="info" size={15} /> X and WhatsApp open with your caption ready; attach the downloaded card
-                    there. Instagram and TikTok save the card and copy the caption for you
-                    {nativeShareSupported ? ', or use your phone’s share sheet.' : '.'}
-                  </p>
                 </section>
-
-                <p className="studio-foot">
-                  Rendered on this device · nothing leaves your browser until you post it. <OasisCredit prefix="Made" short />
-                </p>
               </div>
 
               <div className="studio__dock">
@@ -661,7 +665,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
                 <span className="studio__recap-tag">PDF · {totalRecapPages} pages · 9:16</span>
                 <img src={RENDERS.thankyou} alt="" width={1400} height={1400} draggable={false} />
                 <p className="studio__recap-quote">“Every chapter. Every number. One clean PDF.”</p>
-                <OasisCredit prefix="A keepable recap by" />
+                <AuthorCredit prefix="A keepable recap by" />
               </div>
             </div>
 
@@ -768,7 +772,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
                 {videoBusy ? (
                   <div className="studio__video-overlay" role="status" aria-live="polite">
                     <span className="studio__video-rec" aria-hidden="true" />
-                    <strong>{video.phase === 'preparing' ? 'Setting the type' : `Recording ${Math.round(video.percent)}%`}</strong>
+                    <strong>{video.phase === 'preparing' ? 'Preparing video' : `Encoding ${Math.round(video.percent)}%`}</strong>
                     <span>{video.label}</span>
                   </div>
                 ) : null}
@@ -778,7 +782,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
                   {VIDEO_FORMATS[videoFormat].label} · {VIDEO_FORMATS[videoFormat].ratio}
                 </span>
                 <span>
-                  {VIDEO_FORMATS[videoFormat].width} × {VIDEO_FORMATS[videoFormat].height}px · about {Math.round(videoDurationMs / 1000)}s
+                  {VIDEO_FORMATS[videoFormat].width} × {VIDEO_FORMATS[videoFormat].height}px · {(videoDurationMs / 1000).toFixed(1)}s
                 </span>
               </p>
             </div>
@@ -789,9 +793,9 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
                   <p className="studio-label">Recap video</p>
                   <h3 className="studio-recap-title">The whole year, in motion.</h3>
                   <p className="studio-recap-lead">
-                    Every chapter plays as a {Math.round(videoDurationMs / 1000)}-second reel with your numbers and art animated for{' '}
-                    {videoFormat === 'portrait' ? 'a phone' : 'a laptop'}. Rendered and recorded right here in this tab — keep it open
-                    and visible while it records.
+                    Every chapter plays as a {(videoDurationMs / 1000).toFixed(1)}-second reel built for{' '}
+                    {videoFormat === 'portrait' ? 'a phone' : 'a laptop'}, scored with your theme music. Encoded locally — no
+                    real-time wait.
                   </p>
                 </section>
 
@@ -822,16 +826,38 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
                   </div>
                 </section>
 
+                <section className="studio-section" aria-labelledby="studio-video-music-label">
+                  <div className="studio-section__head">
+                    <p className="studio-label" id="studio-video-music-label">
+                      Theme music
+                    </p>
+                    <span className="mono-label studio-count">30s preview</span>
+                  </div>
+                  {!music.trackId ? (
+                    <p className="studio-music-helper">
+                      <Icon name="music" size={15} /> Pick a track to give your video sound — tap one to preview it.
+                    </p>
+                  ) : (
+                    <p className="studio-music-picked">
+                      <span className="studio-music-picked__dot" aria-hidden="true" />
+                      {music.track?.title} — {music.track?.artist}
+                      <span> · {music.playing ? 'playing preview' : 'tap to preview'}</span>
+                    </p>
+                  )}
+                  <MusicPicker music={music} disabled={videoBusy} compact label="Video theme music" />
+                  {music.error ? (
+                    <p className="studio-error" role="alert">
+                      <Icon name="alert" size={16} /> {music.error}
+                    </p>
+                  ) : null}
+                </section>
+
                 {privacyControls(videoBusy)}
 
                 <p className="studio-hint">
-                  <Icon name="info" size={15} /> An opening title, all {chapters.length} chapters with animated transitions, and a
-                  closing card. Recording runs in real time and saves as MP4 where supported, otherwise WebM.{' '}
-                  {!videoSupported ? 'This browser cannot record video — try Chrome, Edge or Safari.' : ''}
-                </p>
-
-                <p className="studio-foot">
-                  Rendered on this device · nothing leaves your browser. <OasisCredit prefix="Made" short />
+                  <Icon name="info" size={15} /> An opening title, all {chapters.length} chapters with animated transitions and your
+                  track, then a closing card. Saved as MP4 (H.264) when available, otherwise WebM.{' '}
+                  {!videoSupported ? 'This browser cannot encode video — try Chrome, Edge or Safari.' : ''}
                 </p>
               </div>
 
@@ -840,7 +866,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
                   <div className="studio-progress" role="status" aria-live="polite">
                     <progress max={100} value={video.percent} aria-label={video.phase === 'preparing' ? 'Preparing recap video' : 'Recap video recording progress'} />
                     <div className="studio-progress__meta">
-                      <span>{video.phase === 'preparing' ? 'Setting the type' : `Recording · ${Math.round(video.percent)}%`}</span>
+                      <span>{video.phase === 'preparing' ? 'Preparing video' : `Encoding · ${Math.round(video.percent)}%`}</span>
                       <span>{video.label}</span>
                     </div>
                   </div>
@@ -867,18 +893,18 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
                     type="button"
                     className="btn btn--primary btn--large studio-recap-btn studio-actions__main"
                     onClick={() => void handleVideo()}
-                    disabled={videoBusy || !videoSupported}
+                    disabled={videoBusy || !videoSupported || !music.trackId}
                   >
                     <Icon name="video" size={20} />
                     {video.phase === 'preparing'
                       ? 'Preparing…'
                       : video.phase === 'recording'
-                        ? `Recording ${Math.round(video.percent)}%`
+                        ? `Encoding ${Math.round(video.percent)}%`
                         : video.phase === 'ready'
                           ? 'Download video again'
                           : video.phase === 'error'
                             ? 'Try again'
-                            : 'Record & download video'}
+                            : 'Make my video'}
                   </button>
                   {videoBusy ? (
                     <button
@@ -886,7 +912,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
                       className="btn btn--ghost studio-actions__main studio-actions__native"
                       onClick={cancelVideoRecording}
                     >
-                      Cancel recording
+                      Cancel export
                     </button>
                   ) : null}
                 </div>

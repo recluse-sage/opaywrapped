@@ -1,9 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BRAND } from '../lib/brand';
 import type { FriendlyError } from '../lib/parse';
 import { RENDERS } from '../lib/renders';
 import type { Statement } from '../lib/types';
-import { BrandLockup, OasisCredit } from './Brand';
+import { BrandLockup, AuthorCredit } from './Brand';
 import { Asterisk, Icon } from './Icon';
 
 /* -------------------------------------------------------------------------- */
@@ -184,7 +184,7 @@ export function ErrorScreen({ error, fileName, onRetry, onHome }: ErrorScreenPro
             </li>
           </ul>
           <div className="error-screen__slip-dash" />
-          <p className="error-screen__slip-foot">OPay Wrapped by Oasis · unofficial</p>
+          <p className="error-screen__slip-foot">OPay Wrapped by Selim Abdulsalam · unofficial</p>
         </aside>
       </div>
     </div>
@@ -202,11 +202,18 @@ interface ValidationScreenProps {
   onHome: () => void;
 }
 
+const DEMO_NOTE =
+  'This is a sample demo statement created for OPay Wrapped. Any resemblance to real people is coincidental.';
+/** How long the demo notice keeps its word before it folds down to the spark icon alone. */
+const DEMO_WORD_MS = 5200;
+
 export function ValidationScreen({ statement, onStart, onChooseAnother, onHome }: ValidationScreenProps) {
   const { validation, meta, period } = statement;
   const reconciled = validation.status === 'reconciled';
   const partial = validation.status === 'partial';
-  const title = reconciled ? 'Your statement checks out.' : partial ? 'Almost everything lines up.' : 'Your statement is ready.';
+  /* The headline is the same sentence as before, split so the closing words can carry the slide highlight. */
+  const titleLead = reconciled ? 'Your statement' : partial ? 'Almost everything' : 'Your statement';
+  const titleMark = reconciled ? 'checks out.' : partial ? 'lines up.' : 'is ready.';
   const lead = reconciled
     ? 'Every row was read on this device and checked against the opening balance, credits, debits and closing balance in your file. The numbers match to the kobo.'
     : partial
@@ -214,10 +221,19 @@ export function ValidationScreen({ statement, onStart, onChooseAnother, onHome }
       : 'We read and validated every row. This file does not include opening and closing balances, so there is no statement-level balance to check against, but your totals come straight from the transaction rows.';
   const statusLabel = reconciled ? 'Reconciled' : partial ? 'Needs a look' : 'Rows validated';
 
+  /* Demo notice: the "Sample demo" word fades out after a few seconds, leaving the spark alone. Hover or focus brings the full note back. */
+  const [demoCollapsed, setDemoCollapsed] = useState(false);
+  useEffect(() => {
+    if (!meta.isDemo) return undefined;
+    setDemoCollapsed(false);
+    const timer = window.setTimeout(() => setDemoCollapsed(true), DEMO_WORD_MS);
+    return () => window.clearTimeout(timer);
+  }, [meta.isDemo]);
+
   return (
-    <div className="flow flow--check">
+    <div className="flow flow--check" data-status={validation.status}>
       <header className="flow__bar flow__bar--light">
-        <BrandLockup />
+        <BrandLockup variant="light" />
         <button type="button" className="flow__icon-btn" onClick={onHome} aria-label="Back to home" title="Back to home">
           <Icon name="arrow-left" size={19} />
         </button>
@@ -226,19 +242,26 @@ export function ValidationScreen({ statement, onStart, onChooseAnother, onHome }
       <main className="check">
         <div className="check__top">
           <div className="check__copy">
-            <h1>{title}</h1>
+            <h1>
+              {titleLead} <mark className="check__mark">{titleMark}</mark>
+            </h1>
             <p className="check__lead">{lead}</p>
             {meta.isDemo ? (
-              <p className="check__demo">
-                <Icon name="spark" size={16} /> This is a sample demo statement created for OPay Wrapped. Any resemblance to real
-                people is coincidental.
-              </p>
+              <div className={`check__demo${demoCollapsed ? ' is-collapsed' : ''}`}>
+                <button type="button" className="check__demo-chip" aria-label="Sample demo" aria-describedby="check-demo-note">
+                  <Icon name="spark" size={14} />
+                  <span className="check__demo-word">Sample demo</span>
+                </button>
+                <span id="check-demo-note" role="tooltip" className="check__demo-tip">
+                  {DEMO_NOTE}
+                </span>
+              </div>
             ) : null}
             {partial && validation.warnings.length > 0 ? (
               <ul className="check__warnings" role="status">
                 {validation.warnings.map((warning) => (
                   <li key={warning}>
-                    <Icon name="alert" size={17} /> {warning}
+                    <Icon name="alert" size={15} /> <span>{warning}</span>
                   </li>
                 ))}
               </ul>
@@ -290,25 +313,31 @@ export function ValidationScreen({ statement, onStart, onChooseAnother, onHome }
               ) : null}
             </dl>
             <div className="check-slip__dash" />
+            <div className="check-slip__stub" aria-hidden="true">
+              <span className="check-slip__barcode" />
+            </div>
             <div className="check-slip__foot">
-              <Asterisk size={17} />
+              <Asterisk size={15} />
               <span>Checked on this device · nothing uploaded</span>
             </div>
           </aside>
         </div>
 
-        <section className="check__checks" aria-labelledby="checks-title">
+        <section className="check__checks" aria-labelledby="checks-title" tabIndex={0}>
           <div className="check__section-head">
             <h2 id="checks-title">What we checked</h2>
             <span className="mono-label">{validation.checks.length} checks</span>
           </div>
           <ul className="check-list">
-            {validation.checks.map((check) => (
+            {validation.checks.map((check, index) => (
               <li key={check.id} className={`check-item check-item--${check.status}`}>
-                <span className="check-item__icon" aria-hidden="true">
-                  <Icon name={check.status === 'pass' ? 'check' : check.status === 'warn' ? 'alert' : 'info'} size={18} />
+                <span className="check-item__index" aria-hidden="true">
+                  {String(index + 1).padStart(2, '0')}
                 </span>
-                <div>
+                <span className="check-item__icon" aria-hidden="true">
+                  <Icon name={check.status === 'pass' ? 'check' : check.status === 'warn' ? 'alert' : 'info'} size={13} />
+                </span>
+                <div className="check-item__body">
                   <p className="check-item__label">
                     {check.label}
                     <span className="sr-only"> — {check.status === 'pass' ? 'passed' : check.status === 'warn' ? 'warning' : 'note'}</span>
@@ -323,21 +352,21 @@ export function ValidationScreen({ statement, onStart, onChooseAnother, onHome }
         <div className="check__actions">
           <div className="check__actions-main">
             <button type="button" className="btn btn--primary btn--large" onClick={onStart}>
-              Open my Wrapped <Icon name="arrow-right" size={21} />
+              Open my Wrapped <Icon name="arrow-right" size={20} />
             </button>
             <button type="button" className="btn btn--ghost btn--large" onClick={onChooseAnother}>
               Choose another file
             </button>
           </div>
           <p className="check__privacy">
-            <Icon name="lock" size={15} /> {BRAND.privacy}
+            <Icon name="lock" size={14} /> <span>{BRAND.privacy}</span>
           </p>
         </div>
       </main>
 
       <footer className="flow__footer flow__footer--light">
-        <span>{BRAND.fullName}</span>
-        <OasisCredit short />
+        <span>{BRAND.productName}</span>
+        <AuthorCredit short />
       </footer>
     </div>
   );

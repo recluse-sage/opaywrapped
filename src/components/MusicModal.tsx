@@ -1,23 +1,19 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
+import type { ThemeMusicController } from '../hooks/useThemeMusic';
 import { Icon } from './Icon';
-
-/**
- * The Wrapped soundtrack. A single, official YouTube embed loaded only when the
- * listener opens the mini player — nothing loads from YouTube before that click.
- */
-export const SOUNDTRACK = {
-  videoId: 'CQLsdm1ZYAw',
-  title: 'Calm Down',
-  artist: 'Rema',
-  url: 'https://www.youtube.com/watch?v=CQLsdm1ZYAw',
-} as const;
+import { MusicPicker } from './MusicPicker';
 
 interface MusicModalProps {
+  music: ThemeMusicController;
   onClose: () => void;
 }
 
-export function MusicModal({ onClose }: MusicModalProps) {
+/**
+ * Native theme-music picker. Five 30-second previews stream from the official
+ * preview CDN only after a track is chosen — no YouTube iframe, no autoplay.
+ */
+export function MusicModal({ music, onClose }: MusicModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closedRef = useRef(false);
 
@@ -39,8 +35,8 @@ export function MusicModal({ onClose }: MusicModalProps) {
     if ('closedBy' in dialog) dialog.setAttribute('closedby', 'any');
     else dialog.setAttribute('closedby', 'none');
     if (!dialog.open) dialog.showModal();
-    // No cleanup close here: removing the open dialog from the DOM tears down the tab-layer
-    // entry and stops the iframe, and avoids StrictMode's setup→cleanup→setup firing onClose.
+    // No cleanup close here: removing the open dialog from the DOM tears down the
+    // tab-layer entry, and avoids StrictMode's setup→cleanup→setup firing onClose.
   }, []);
 
   const onDialogClick = (event: ReactMouseEvent<HTMLDialogElement>) => {
@@ -51,9 +47,6 @@ export function MusicModal({ onClose }: MusicModalProps) {
       event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
     if (outside) closeDialog();
   };
-
-  const origin = typeof window !== 'undefined' ? `&origin=${encodeURIComponent(window.location.origin)}` : '';
-  const embedUrl = `https://www.youtube-nocookie.com/embed/${SOUNDTRACK.videoId}?autoplay=1&rel=0&modestbranding=1&playsinline=1${origin}`;
 
   return (
     <dialog
@@ -70,34 +63,46 @@ export function MusicModal({ onClose }: MusicModalProps) {
       <div className="music-modal__body">
         <div className="music-modal__head">
           <div>
-            <p className="music-modal__eyebrow">Wrapped soundtrack</p>
+            <p className="music-modal__eyebrow">Your Wrapped, scored</p>
             <h2 className="music-modal__title" id="music-title">
-              {SOUNDTRACK.title}
+              Pick your theme music
             </h2>
-            <p className="music-modal__artist">{SOUNDTRACK.artist}</p>
+            <p className="music-modal__artist">Choose a track to set the mood. It plays on repeat while you flip through, and comes with your recap video.</p>
           </div>
-          <button type="button" className="story-icon-btn music-modal__close" onClick={closeDialog} aria-label="Close soundtrack player" title="Close">
+          <button
+            type="button"
+            className="music-modal__close"
+            onClick={closeDialog}
+            aria-label="Close theme music picker"
+            title="Close"
+          >
             <Icon name="close" size={20} />
           </button>
         </div>
 
-        <div className="music-modal__frame">
-          <iframe
-            src={embedUrl}
-            title={`${SOUNDTRACK.title} — ${SOUNDTRACK.artist} (official video)`}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            referrerPolicy="strict-origin-when-cross-origin"
-            allowFullScreen
-          />
-        </div>
+        <MusicPicker music={music} label="Theme music" />
+
+        {music.error ? (
+          <p className="music-modal__error" role="alert">
+            <Icon name="alert" size={15} /> {music.error}
+          </p>
+        ) : null}
 
         <div className="music-modal__foot">
           <p>
-            <Icon name="info" size={14} /> Plays from YouTube when this opens — needs internet. Your statement never leaves this tab.
+            <Icon name="info" size={14} /> 30-second previews stream from Deezer only when you pick a track. Needs
+            internet; your statement never leaves this tab.
           </p>
-          <a href={SOUNDTRACK.url} target="_blank" rel="noopener noreferrer" className="text-link music-modal__link">
-            Open on YouTube <Icon name="arrow-up-right" size={15} />
-          </a>
+          {music.track ? (
+            <p className="music-modal__selected" role="status" aria-live="polite">
+              <span className="music-modal__dot" aria-hidden="true" />
+              {music.playing ? 'Now playing' : 'Selected'}: <strong>{music.track.title}</strong> — {music.track.artist}
+            </p>
+          ) : (
+            <p className="music-modal__helper">
+              <Icon name="spark" size={14} /> Pick a theme track to bring your Wrapped to life.
+            </p>
+          )}
         </div>
       </div>
     </dialog>

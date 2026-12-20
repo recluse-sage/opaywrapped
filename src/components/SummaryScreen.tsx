@@ -726,8 +726,8 @@ export function SummaryScreen({ statement, analysis, onBackToStory, onHome, onSh
             <p className="summary-privacy">
               <Icon name="lock" size={16} /> {BRAND.privacy} This recap was generated from <strong>{meta.fileName}</strong> in this browser
               tab. {BRAND.unofficial} Built by{' '}
-              <a href={BRAND.creatorUrl} target="_blank" rel="noopener noreferrer" className="summary-oasis-link">
-                Oasis
+              <a href={BRAND.creatorUrl} target="_blank" rel="noopener noreferrer" className="summary-author-link">
+                Selim Abdulsalam
               </a>
               .
             </p>

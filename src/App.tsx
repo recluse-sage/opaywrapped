@@ -4,6 +4,7 @@ import { Landing } from './components/Landing';
 import { ShareStudio, type ShareStudioMode } from './components/ShareStudio';
 import { SummaryScreen } from './components/SummaryScreen';
 import { StoryScreen } from './components/story/StoryScreen';
+import { useThemeMusic } from './hooks/useThemeMusic';
 import { analyzeStatement } from './lib/analyze';
 import { DEMO_FILE_NAME } from './lib/demo-data';
 import { loadStoredTheme, storeTheme, type ThemeId } from './lib/themes';
@@ -66,6 +67,11 @@ export function App() {
   const [storyIndex, setStoryIndex] = useState(0);
   const [lastView, setLastView] = useState<SessionView>('story');
   const [theme, setTheme] = useState<ThemeId>(() => loadStoredTheme());
+  const music = useThemeMusic(share !== null);
+
+  useEffect(() => {
+    if (stage !== 'story' && share === null) music.pause();
+  }, [stage, share, music.pause]);
 
   const changeTheme = useCallback((next: ThemeId) => {
     setTheme(next);
@@ -304,6 +310,7 @@ export function App() {
         paused={share !== null}
         theme={theme}
         onThemeChange={changeTheme}
+        music={music}
         onShare={(slide) => setShare({ slide, mode: 'card' })}
         onOpenSummary={openSummary}
         onOpenRecap={() => setShare({ slide: 'finale', mode: 'recap' })}
@@ -347,6 +354,7 @@ export function App() {
           initialMode={share.mode}
           statement={statement}
           analysis={analysis}
+          music={music}
           onClose={() => setShare(null)}
         />
       ) : null}

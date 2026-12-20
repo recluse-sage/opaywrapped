@@ -1856,7 +1856,7 @@ function paintAppendixTwo(ctx: Ctx, W: number, H: number, statement: Statement, 
   rule(ctx, bx, boxY + boxH - 94, bx + bw, 'rgba(246,242,231,0.22)', 1.5);
   drawWrapped(
     ctx,
-    'OPay Wrapped by Oasis is an independent, unofficial project. Not affiliated with, endorsed by or connected to OPay or its affiliates. OPay and the OPay logo are trademarks of their respective owner. Generated on this device; your statement was never uploaded. Built by Oasis.',
+    'Opay Wrapped is an independent unofficial project. Not affiliated with, endorsed by or connected to OPay or its affiliates. OPay and the OPay logo are trademarks of their respective owner. Generated on this device; your statement was never uploaded. Built by Selim Abdulsalam.',
     bx,
     boxY + boxH - 78,
     bw,

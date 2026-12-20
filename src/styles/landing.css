@@ -293,16 +293,53 @@
   pointer-events: none;
 }
 
-.hero__card {
+/* The card and its seasonal hat float as one object, so the hat stays glued to the top edge. */
+.hero__card-wrap {
   position: relative;
   z-index: 2;
   width: 113%;
   max-width: 690px;
-  height: auto;
   margin: 4px 0 0 -10%;
   --float-rotate: -2deg;
   animation: float-soft 7.5s ease-in-out infinite;
   will-change: transform;
+}
+
+.hero__card {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Placement is in card-image coordinates (the render is square): the box is 46:36 and pivots on
+   the middle of the brim, so the tilt follows the card's own top edge (~ -5.6deg in the render).
+   The hat spans x 33.7–48.3% and y 14–25.4% — left of the printed wordmark's right shoulder and
+   right of the chip column, clear of the OPay lockup, the edition line and the year. */
+.hero__hat {
+  position: absolute;
+  top: 14%;
+  left: 33.7%;
+  width: 14.6%;
+  height: auto;
+  overflow: visible;
+  transform: rotate(-5.6deg);
+  transform-origin: 50% 92%;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 5px 7px rgba(9, 4, 28, 0.32));
+  animation: hero-hat-bob 5.6s ease-in-out infinite;
+}
+
+@keyframes hero-hat-bob {
+  0%,
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  50% {
+    translate: 0 -3px;
+    rotate: 1.6deg;
+  }
 }
 
 .hero__strip {
@@ -443,6 +480,8 @@
 /* Static ticker band ----------------------------------------------------- */
 
 .ticker {
+  position: relative;
+  overflow: hidden;
   background: var(--indigo-900);
   color: var(--paper-bright);
   border-top: 1.5px solid var(--indigo-950);
@@ -451,15 +490,22 @@
 
 .ticker__track {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 8px 30px;
-  padding: 13px var(--gutter);
+  width: max-content;
+  animation: ticker-marquee 38s linear infinite;
+  will-change: transform;
 }
 
-.ticker__item:nth-child(n + 7) {
-  display: none;
+.ticker:hover .ticker__track,
+.ticker:focus-within .ticker__track {
+  animation-play-state: paused;
+}
+
+.ticker__group {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px 30px;
+  padding: 13px 15px;
 }
 
 .ticker__item {
@@ -478,13 +524,86 @@
   color: var(--gold-400);
 }
 
+@keyframes ticker-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker__track {
+    width: 100%;
+    animation: none;
+    transform: none;
+  }
+
+  .ticker__group {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 20px;
+    padding: 11px var(--gutter);
+  }
+
+  .ticker__group[aria-hidden='true'],
+  .ticker__group:first-child .ticker__item[aria-hidden='true'] {
+    display: none;
+  }
+}
+
 /* Chapters section ------------------------------------------------------- */
 
-/* The features are the section's only content now, so the section opens close to the hero. */
+/* The payoff band: a printed pull-out on warm butter stock, ruled top and bottom in ink so it
+   separates the bright upload desk above from the indigo privacy spread below. */
 .chapters {
-  padding: clamp(52px, 5.6vw, 86px) 0 clamp(62px, 6.6vw, 100px);
+  position: relative;
+  padding: clamp(46px, 4.8vw, 72px) 0 clamp(56px, 6vw, 92px);
+  background: var(--gold-100);
+  border-top: 1.5px solid var(--ink);
   border-bottom: 1.5px solid var(--ink);
-  background: var(--paper);
+  overflow: hidden;
+}
+
+/* Chapter-marker chrome: eleven ticks for the eleven chapters; the first three take the
+   colours of the feature spreads below (indigo receipt, mint loop, gold coins). */
+.chapters__chrome {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.6vw, 22px);
+  margin-bottom: clamp(24px, 2.8vw, 40px);
+}
+
+.chapters__rail {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  gap: clamp(4px, 0.5vw, 8px);
+}
+
+.chapters__rail i {
+  height: 4px;
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+
+.chapters__rail i:nth-child(1) {
+  background: var(--indigo-950);
+}
+
+.chapters__rail i:nth-child(2) {
+  background: var(--mint-500);
+}
+
+.chapters__rail i:nth-child(3) {
+  background: var(--gold-500);
+}
+
+.chapters__mark {
+  color: var(--indigo-950);
+  transform: rotate(12deg);
 }
 
 .section-head {
@@ -772,11 +891,13 @@
 
 /* How it works ----------------------------------------------------------- */
 
+/* Sits directly under the cover stage (indigo-950) now, so it takes the brighter indigo-900
+   chapter field to keep the seam between the two dark blocks crisp. */
 .how {
-  background: var(--indigo-950);
+  background: var(--indigo-900);
   color: var(--on-dark);
-  padding: clamp(64px, 7vw, 104px) 0;
-  --focus-inner: var(--indigo-950);
+  padding: clamp(60px, 6.2vw, 92px) 0 clamp(56px, 5.8vw, 86px);
+  --focus-inner: var(--indigo-900);
 }
 
 /* The guide slip is centred against the steps column on desktop so neither side leaves
@@ -986,10 +1107,11 @@
 
 /* Upload desk ------------------------------------------------------------ */
 
+/* Bright desk spread between the indigo how band and the butter chapters band. The ink rule
+   between desk and chapters belongs to the chapters band, so there is no bottom border here. */
 .upload-section {
   background: var(--paper-bright);
-  padding: clamp(70px, 8.5vw, 118px) 0;
-  border-bottom: 1.5px solid var(--ink);
+  padding: clamp(54px, 6.2vw, 94px) 0 clamp(54px, 6vw, 90px);
 }
 
 .upload-desk {
@@ -1865,8 +1987,7 @@
     font-size: 0.6rem;
   }
 
-  .ticker__track {
-    justify-content: flex-start;
+  .ticker__group {
     gap: 8px 20px;
     padding: 11px var(--gutter);
   }
@@ -1974,10 +2095,6 @@
 
   .guide-slip__title {
     font-size: 1.36rem;
-  }
-
-  .upload-section {
-    padding-top: 64px;
   }
 
   .upload-desk__title {
@@ -2165,4 +2282,11 @@
 .feature:hover .feature-visual__stamp {
   translate: 0 -4px;
   rotate: -2deg;
+}
+
+/* Seasonal hat: keep it still for reduced-motion visitors. */
+@media (prefers-reduced-motion: reduce) {
+  .hero__hat {
+    animation: none;
+  }
 }

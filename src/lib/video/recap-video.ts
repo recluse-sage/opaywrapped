@@ -1,3 +1,12 @@
+import {
+  AudioBufferSource,
+  BufferTarget,
+  CanvasSource,
+  Mp4OutputFormat,
+  Output,
+  Quality,
+  WebMOutputFormat,
+} from 'mediabunny';
 import { buildChapters } from '../analyze';
 import {
   activeDayCopy,
@@ -19,6 +28,7 @@ import {
   recipientsCopy,
   recipientsHeadline,
 } from '../copy';
+import { getTrack, prepareThemeAudioBuffer, type TrackId } from '../music';
 import { BRAND_COLORS as C } from '../opay-mark';
 import { RENDERS } from '../renders';
 import { renderShareCard, SLIDE_TITLES } from '../share/cards';
@@ -31,6 +41,7 @@ import {
   fillRect,
   fillRounded,
   loadImage,
+  measureWrapped,
   setFont,
   wrapLines,
   type Ctx,
@@ -60,16 +71,16 @@ export const VIDEO_FORMATS: Record<VideoFormatId, VideoFormatInfo> = {
     id: 'portrait',
     label: 'Mobile',
     ratio: '9:16',
-    width: 1080,
-    height: 1920,
+    width: 720,
+    height: 1280,
     hint: 'Vertical for phones, stories and reels',
   },
   landscape: {
     id: 'landscape',
     label: 'Laptop',
     ratio: '16:9',
-    width: 1920,
-    height: 1080,
+    width: 1280,
+    height: 720,
     hint: 'Widescreen for laptops and big screens',
   },
 };
@@ -87,6 +98,8 @@ export interface RecordRecapVideoInput {
   analysis: Analysis;
   options: ShareOptions;
   format: VideoFormatId;
+  /** Selected theme track; its 30 s preview is mixed into the exported file. */
+  musicTrackId: TrackId;
   canvas: HTMLCanvasElement;
   onProgress?: (progress: VideoProgress) => void;
   signal?: AbortSignal;
@@ -108,17 +121,6 @@ interface Script {
   body: string;
 }
 
-interface PreparedVideo {
-  chapters: StoryChapter[];
-  slides: HTMLCanvasElement[];
-  scripts: Script[];
-  card: HTMLImageElement;
-  introMs: number;
-  outroMs: number;
-  chapterMs: number;
-  totalMs: number;
-}
-
 interface SceneLook {
   bg: string;
   fg: string;
@@ -127,27 +129,45 @@ interface SceneLook {
   onDark: boolean;
 }
 
+interface PreparedVideo {
+  format: VideoFormatId;
+  W: number;
+  H: number;
+  chapters: StoryChapter[];
+  scripts: Script[];
+  /** Portrait: pre-composed 720×1280 scene canvases. */
+  portraitScenes: HTMLCanvasElement[];
+  /** Landscape: 540×960 story cards drawn on the right of each scene. */
+  landscapeCards: HTMLCanvasElement[];
+  card: HTMLImageElement;
+  chapterMs: number;
+  totalMs: number;
+}
+
+interface CodecPlan {
+  container: 'mp4' | 'webm';
+  videoCodec: 'avc' | 'vp9' | 'vp8';
+  audioCodec: 'aac' | 'opus';
+  extension: 'mp4' | 'webm';
+  mime: string;
+  videoBitrate: number;
+  /** Actual encoded frame size (WebM fallback uses 75% dimensions for fast software encoding). */
+  width: number;
+  height: number;
+  fps: number;
+}
+
 /* -------------------------------------------------------------------------- */
-/* Timeline + drawing constants                                               */
+/* Timeline + visual constants                                                */
 /* -------------------------------------------------------------------------- */
 
-const INTRO_MS = 3000;
-const OUTRO_MS = 4600;
-const TRANSITION_MS = 620;
-const EXIT_TRANSITION_MS = 460;
-
-/* Prefer universally playable H.264 MP4 where the browser can encode it, then WebM (VP9/VP8),
-   and only fall back to a bare `video/mp4` (some browsers encode VP9 inside MP4) if nothing else. */
-const MIME_CANDIDATES = [
-  'video/mp4;codecs=avc1.42E01E',
-  'video/mp4;codecs=avc1.42001f',
-  'video/mp4;codecs=avc1.4D401F',
-  'video/mp4;codecs=avc1',
-  'video/webm;codecs=vp9',
-  'video/webm;codecs=vp8',
-  'video/webm',
-  'video/mp4',
-];
+const FPS = 24;
+const INTRO_MS = 2400;
+const OUTRO_MS = 3400;
+const TARGET_MS = 29000;
+const TRANSITION_MS = 560;
+const EXIT_TRANSITION_MS = 420;
+const AUDIO_BITRATE = 96_000;
 
 const SCENE_LOOKS: Record<SlideId, SceneLook> = {
   cover: { bg: C.indigo950, fg: C.onDark, muted: C.onDarkMuted, accent: C.mint, onDark: true },
@@ -164,7 +184,7 @@ const SCENE_LOOKS: Record<SlideId, SceneLook> = {
 };
 
 /* -------------------------------------------------------------------------- */
-/* Small maths + drawing helpers                                              */
+/* Small helpers                                                              */
 /* -------------------------------------------------------------------------- */
 
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
@@ -174,6 +194,7 @@ const easeInOutCubic = (t: number) => {
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 };
 const fadeAt = (t: number, delay: number, duration: number) => easeOutCubic((t - delay) / duration);
+const pad2 = (value: number) => String(value).padStart(2, '0');
 
 function alphaDraw(ctx: Ctx, alpha: number, fn: () => void): void {
   if (alpha <= 0.001) return;
@@ -197,6 +218,24 @@ function fitLinesSize(
     setFont(ctx, size, weight, family);
     const widest = Math.max(...lines.map((line) => ctx.measureText(line).width));
     if (widest <= maxWidth) break;
+  }
+  return size;
+}
+
+function fitCenteredTitle(
+  ctx: Ctx,
+  text: string,
+  maxWidth: number,
+  startSize: number,
+  minSize: number,
+  maxLines: number,
+  weight = 800,
+  family: FontFamily = 'display',
+): number {
+  let size = startSize;
+  for (; size > minSize; size -= 2) {
+    setFont(ctx, size, weight, family);
+    if (wrapLines(ctx, text, maxWidth).length <= maxLines) break;
   }
   return size;
 }
@@ -241,28 +280,9 @@ function drawHeroCard(
   ctx.restore();
 }
 
-function drawSlideCanvas(
-  ctx: Ctx,
-  W: number,
-  H: number,
-  slide: HTMLCanvasElement,
-  opts: { alpha: number; tx?: number; ty?: number; scale?: number },
-): void {
-  const { alpha, tx = 0, ty = 0, scale = 1 } = opts;
-  if (alpha <= 0.001) return;
-  ctx.save();
-  ctx.globalAlpha = clamp01(alpha);
-  ctx.translate(W / 2 + tx, H / 2 + ty);
-  ctx.scale(scale, scale);
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(slide, -W / 2, -H / 2, W, H);
-  ctx.restore();
-}
-
 function drawStoryCard(
   ctx: Ctx,
-  slide: HTMLCanvasElement,
+  card: HTMLCanvasElement,
   cx: number,
   cy: number,
   w: number,
@@ -280,37 +300,70 @@ function drawStoryCard(
   ctx.fillRect(-w / 2 + shadowOffset, -h / 2 + shadowOffset, w, h);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(slide, -w / 2, -h / 2, w, h);
+  ctx.drawImage(card, -w / 2, -h / 2, w, h);
   ctx.strokeStyle = 'rgba(17, 8, 51, 0.16)';
   ctx.lineWidth = 2;
   ctx.strokeRect(-w / 2, -h / 2, w, h);
   ctx.restore();
 }
 
+function drawSceneImage(
+  ctx: Ctx,
+  W: number,
+  H: number,
+  scene: HTMLCanvasElement,
+  opts: { alpha: number; tx?: number; ty?: number; scale?: number },
+): void {
+  const { alpha, tx = 0, ty = 0, scale = 1 } = opts;
+  if (alpha <= 0.001) return;
+  ctx.save();
+  ctx.globalAlpha = clamp01(alpha);
+  ctx.translate(W / 2 + tx, H / 2 + ty);
+  ctx.scale(scale, scale);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(scene, -W / 2, -H / 2, W, H);
+  ctx.restore();
+}
+
+function drawTextSafe(ctx: Ctx, text: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'center'): void {
+  setFont(ctx, size, 800, 'display');
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'top';
+  ctx.fillText(text, x, y);
+}
+
 function drawPill(ctx: Ctx, text: string, x: number, y: number, bg: string, fg: string, shadow = C.gold): { w: number; h: number } {
-  setFont(ctx, 26, 650, 'body');
+  setFont(ctx, 24, 650, 'body');
   const textW = ctx.measureText(text).width;
-  const w = textW + 54;
-  const h = 76;
+  const w = textW + 48;
+  const h = 68;
   fillRounded(ctx, x + 6, y + 6, w, h, 3, shadow);
   fillRounded(ctx, x, y, w, h, 3, bg);
-  setFont(ctx, 26, 650, 'body');
+  setFont(ctx, 24, 650, 'body');
   ctx.fillStyle = fg;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, x + 27, y + h / 2 + 1);
+  ctx.fillText(text, x + 24, y + h / 2 + 1);
   return { w, h };
 }
 
+function drawCenteredPill(ctx: Ctx, text: string, cx: number, y: number, bg: string, fg: string, shadow = C.gold): { w: number; h: number } {
+  setFont(ctx, 24, 650, 'body');
+  const w = ctx.measureText(text).width + 48;
+  return drawPill(ctx, text, cx - w / 2, y, bg, fg, shadow);
+}
+
 /* -------------------------------------------------------------------------- */
-/* Scripts for the landscape cut                                              */
+/* Scripts                                                                    */
 /* -------------------------------------------------------------------------- */
 
 function buildScripts(chapters: StoryChapter[], statement: Statement, analysis: Analysis, options: ShareOptions): Script[] {
   const mc = (text: string) => maskCopy(text, statement, analysis, options);
   const total = chapters.length;
   return chapters.map((chapter) => {
-    const kicker = `Chapter ${String(chapter.number).padStart(2, '0')} / ${String(total).padStart(2, '0')} · ${chapter.title}`;
+    const kicker = `Chapter ${pad2(chapter.number)} / ${pad2(total)} · ${chapter.title}`;
     let headline = chapter.title;
     let body = '';
     switch (chapter.id) {
@@ -368,373 +421,165 @@ function buildScripts(chapters: StoryChapter[], statement: Statement, analysis: 
 }
 
 /* -------------------------------------------------------------------------- */
-/* Preparing slides                                                           */
+/* Portrait scene composition (mobile-first, vertically centred)              */
 /* -------------------------------------------------------------------------- */
 
-async function prepareRecapVideo(
-  input: Omit<RecordRecapVideoInput, 'canvas'>,
-): Promise<PreparedVideo> {
-  const { statement, analysis, options, format, onProgress } = input;
-  await ensureShareFonts();
-  const chapters = buildChapters(analysis);
-  const card = await loadImage(RENDERS.card);
-  const slides: HTMLCanvasElement[] = [];
-
-  for (let index = 0; index < chapters.length; index += 1) {
-    onProgress?.({
-      phase: 'preparing',
-      percent: (index / chapters.length) * 100,
-      label: `Rendering “${SLIDE_TITLES[chapters[index].id]}”…`,
-    });
-    const full = await renderShareCard({
-      slide: chapters[index].id,
-      format: 'story',
-      statement,
-      analysis,
-      options,
-    });
-    if (format === 'landscape') {
-      // The card sits at ~484 px wide in the widescreen cut — 540 × 960 keeps it crisp without
-      // holding eleven 1080 × 1920 canvases in memory.
-      const small = document.createElement('canvas');
-      small.width = 540;
-      small.height = 960;
-      const sctx = small.getContext('2d');
-      if (sctx) {
-        sctx.imageSmoothingEnabled = true;
-        sctx.imageSmoothingQuality = 'high';
-        sctx.drawImage(full, 0, 0, small.width, small.height);
-        slides.push(small);
-      } else {
-        slides.push(full);
-      }
-    } else {
-      slides.push(full);
-    }
-    await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
-  }
-
-  onProgress?.({ phase: 'preparing', percent: 100, label: 'Setting the reel…' });
-
-  const scripts = buildScripts(chapters, statement, analysis, options);
-  const chapterMs = Math.min(
-    5200,
-    Math.max(3300, Math.round((57000 - INTRO_MS - OUTRO_MS) / Math.max(1, chapters.length))),
-  );
-  const totalMs = INTRO_MS + chapters.length * chapterMs + OUTRO_MS;
-
-  return { chapters, slides, scripts, card, introMs: INTRO_MS, outroMs: OUTRO_MS, chapterMs, totalMs };
-}
-
-export function recapVideoDurationMs(chapterCount: number): number {
-  const chapterMs = Math.min(5200, Math.max(3300, Math.round((57000 - INTRO_MS - OUTRO_MS) / Math.max(1, chapterCount))));
-  return INTRO_MS + chapterCount * chapterMs + OUTRO_MS;
-}
-
-/* -------------------------------------------------------------------------- */
-/* Intro + outro frames                                                       */
-/* -------------------------------------------------------------------------- */
-
-function drawIntro(
+function drawPortraitScene(
   ctx: Ctx,
   W: number,
   H: number,
-  format: VideoFormatId,
-  prepared: PreparedVideo,
-  statement: Statement,
-  t: number,
-): void {
-  const { introMs, card } = prepared;
-  const exit = 1 - easeInOutCubic((t - (introMs - 420)) / 420);
-  if (exit <= 0.001) return;
-  const landscape = format === 'landscape';
-  const M = landscape ? 96 : 84;
-
-  alphaDraw(ctx, exit, () => {
-    drawChromeHeader(ctx, W, 72, 38, { onDark: true, rightLabel: 'YOUR YEAR WITH RECEIPTS', periodLabel: statement.period.shortLabel });
-    drawChromeFooter(ctx, W, H, 72, true);
-  });
-
-  const kicker = `OPay Wrapped · ${statement.period.yearLabel} Edition`;
-  const pK = fadeAt(t, 80, 600);
-  alphaDraw(ctx, exit * pK, () => {
-    ctx.save();
-    ctx.translate(0, 18 * (1 - pK));
-    drawTracked(ctx, kicker, M, landscape ? 196 : 198, { size: 16, tracking: 2.4, color: C.mint });
-    ctx.restore();
-  });
-
-  const lines = ['Your money', 'went places.'];
-  const titleSize = fitLinesSize(ctx, lines, W - M * 2, landscape ? 144 : 132, 62);
-  const titleY = landscape ? 246 : 252;
-  const lineH = titleSize * 0.94;
-  const pT = fadeAt(t, 150, 720);
-  alphaDraw(ctx, exit * pT, () => {
-    ctx.save();
-    ctx.translate(0, 40 * (1 - pT));
-    drawTextSafe(ctx, lines[0], M, titleY, titleSize, C.onDark);
-    // line 2: highlight only “places.”
-    setFont(ctx, titleSize, 800, 'display');
-    const wentW = ctx.measureText('went ').width;
-    const placesW = ctx.measureText('places.').width;
-    const y2 = titleY + lineH;
-    drawTextSafe(ctx, 'went ', M, y2, titleSize, C.onDark);
-    fillRect(ctx, M + wentW - 8, y2 + titleSize * 0.08, placesW + 16, titleSize * 0.82, C.mint);
-    drawTextSafe(ctx, 'places.', M + wentW, y2, titleSize, C.indigo950);
-    ctx.restore();
-  });
-  const titleBottom = titleY + lineH + titleSize;
-
-  const pS = fadeAt(t, 380, 640);
-  alphaDraw(ctx, exit * pS, () => {
-    ctx.save();
-    ctx.translate(0, 22 * (1 - pS));
-    drawWrapped(ctx, 'Your year in money, with receipts.', M, titleBottom + (landscape ? 34 : 30), landscape ? 880 : W - M * 2, {
-      size: landscape ? 31 : 30,
-      weight: 480,
-      family: 'body',
-      color: C.onDarkMuted,
-      lineHeight: 1.35,
-      maxLines: 2,
-    });
-    ctx.restore();
-  });
-
-  /* 3D card art */
-  const pA = fadeAt(t, 200, 900);
-  const artCx = landscape ? 1500 : W / 2;
-  const artCy = landscape ? 525 : 1190;
-  const ringR = landscape ? 272 : 320;
-  const ringW = landscape ? 76 : 84;
-  const cardSize = landscape ? 590 : 690;
-  const floatY = Math.sin(t / 820) * 10;
-  alphaDraw(ctx, exit * pA, () => {
-    drawRing(ctx, artCx, artCy, ringR, ringW, C.mint);
-    drawDottedRing(ctx, artCx, artCy, ringR + 64, 'rgba(246,242,231,0.28)', 2);
-  });
-  drawHeroCard(ctx, card, artCx, artCy + floatY, cardSize, {
-    alpha: exit * pA,
-    rotate: -0.06 - 0.05 * (1 - pA),
-    scale: 0.92 + 0.08 * pA,
-  });
-
-  /* tiny gold tape beside the card, echoing the cover art */
-  alphaDraw(ctx, exit * pA, () => {
-    ctx.save();
-    ctx.translate(artCx - ringR - 14, artCy - 34);
-    ctx.rotate(-0.14);
-    fillRect(ctx, 0, 0, 58, 22, C.gold);
-    ctx.restore();
-  });
-}
-
-function drawIntroPoster(
-  ctx: Ctx,
-  W: number,
-  H: number,
-  format: VideoFormatId,
-  prepared: PreparedVideo,
-  statement: Statement,
-): void {
-  drawIntro(ctx, W, H, format, prepared, statement, Math.min(prepared.introMs - 700, 1700));
-}
-
-function drawOutro(
-  ctx: Ctx,
-  W: number,
-  H: number,
-  format: VideoFormatId,
-  prepared: PreparedVideo,
-  statement: Statement,
-  analysis: Analysis,
-  ot: number,
-): void {
-  const landscape = format === 'landscape';
-  const last = prepared.chapters.length - 1;
-  const M = landscape ? 96 : 84;
-
-  /* Cross-fade the final scene out underneath the closing card. */
-  if (ot < EXIT_TRANSITION_MS && last >= 0) {
-    const e = easeOutCubic(ot / EXIT_TRANSITION_MS);
-    if (landscape) {
-      drawLandscapeChapter(ctx, W, H, prepared, last, prepared.chapterMs, {
-        entering: false,
-        outerAlpha: 1 - e,
-        periodLabel: statement.period.shortLabel,
-      });
-    } else {
-      drawSlideCanvas(ctx, W, H, prepared.slides[last], { alpha: 1 - e, ty: -28 * e, scale: 1 - 0.02 * e });
-    }
-  }
-
-  const enter = easeOutCubic(clamp01(ot / EXIT_TRANSITION_MS));
-  alphaDraw(ctx, enter, () => {
-    drawChromeHeader(ctx, W, 72, 38, { onDark: true, rightLabel: 'THAT’S A WRAP', periodLabel: statement.period.shortLabel });
-    drawChromeFooter(ctx, W, H, 72, true);
-  });
-
-  const pK = fadeAt(ot, 140, 520);
-  alphaDraw(ctx, pK, () => {
-    ctx.save();
-    ctx.translate(0, 16 * (1 - pK));
-    drawTracked(ctx, `The wrap · ${statement.period.yearLabel}`, M, landscape ? 196 : 200, { size: 16, tracking: 2.4, color: C.mint });
-    ctx.restore();
-  });
-
-  const lines = ['That’s a', 'wrap.'];
-  const titleSize = fitLinesSize(ctx, lines, landscape ? 1060 : W - M * 2, landscape ? 166 : 158, 64);
-  const titleY = landscape ? 250 : 258;
-  const lineH = titleSize * 0.95;
-  const pT = fadeAt(ot, 200, 700);
-  alphaDraw(ctx, pT, () => {
-    ctx.save();
-    ctx.translate(0, 40 * (1 - pT));
-    drawTextSafe(ctx, lines[0], M, titleY, titleSize, C.onDark);
-    drawTextSafe(ctx, lines[1], M, titleY + lineH, titleSize, C.gold);
-    ctx.restore();
-  });
-  const titleBottom = titleY + lineH + titleSize;
-
-  const pS = fadeAt(ot, 420, 620);
-  alphaDraw(ctx, pS, () => {
-    ctx.save();
-    ctx.translate(0, 22 * (1 - pS));
-    const sub = `${statement.period.label} · ${analysis.txCount} transaction${analysis.txCount === 1 ? '' : 's'} · with receipts`;
-    drawWrapped(ctx, sub, M, titleBottom + 34, landscape ? 980 : W - M * 2, {
-      size: landscape ? 29 : 28,
-      weight: 480,
-      family: 'body',
-      color: C.onDarkMuted,
-      lineHeight: 1.4,
-      maxLines: 2,
-    });
-    ctx.restore();
-  });
-
-  const pP = fadeAt(ot, 600, 560);
-  const bodyTop = titleBottom + 34 + (landscape ? 84 : 88);
-  alphaDraw(ctx, pP, () => {
-    ctx.save();
-    ctx.translate(0, 20 * (1 - pP));
-    drawPill(ctx, 'Share it with the group chat.', M, bodyTop, C.mint, C.indigo950);
-    ctx.restore();
-  });
-
-  /* Art: ring + card + asterisk seal */
-  const pA = fadeAt(ot, 260, 840);
-  const artCx = landscape ? 1500 : W / 2;
-  const artCy = landscape ? 520 : 1300;
-  const ringR = landscape ? 272 : 292;
-  const ringW = landscape ? 74 : 82;
-  const cardSize = landscape ? 590 : 620;
-  const floatY = Math.sin(ot / 900) * 9;
-  alphaDraw(ctx, pA, () => {
-    drawRing(ctx, artCx, artCy, ringR, ringW, C.mint);
-    drawDottedRing(ctx, artCx, artCy, ringR + 60, 'rgba(246,242,231,0.28)', 2);
-  });
-  drawHeroCard(ctx, prepared.card, artCx, artCy + floatY, cardSize, {
-    alpha: pA,
-    rotate: 0.055 + 0.04 * (1 - pA),
-    scale: 0.93 + 0.07 * pA,
-  });
-  alphaDraw(ctx, pA, () => {
-    ctx.save();
-    ctx.translate(artCx - ringR - 8, artCy - 32);
-    ctx.rotate(-0.14);
-    fillRect(ctx, 0, 0, 56, 22, C.gold);
-    ctx.restore();
-  });
-}
-
-function drawTextSafe(ctx: Ctx, text: string, x: number, y: number, size: number, color: string): void {
-  setFont(ctx, size, 800, 'display');
-  ctx.fillStyle = color;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillText(text, x, y);
-}
-
-/* -------------------------------------------------------------------------- */
-/* Chapter scenes                                                             */
-/* -------------------------------------------------------------------------- */
-
-function drawPortraitChapter(
-  ctx: Ctx,
-  W: number,
-  H: number,
-  prepared: PreparedVideo,
+  look: SceneLook,
+  chapter: StoryChapter,
   index: number,
-  lt: number,
+  total: number,
+  squareCard: HTMLCanvasElement,
+  script: Script,
+  periodLabel: string,
 ): void {
-  const { slides, chapterMs } = prepared;
-  const slide = slides[index];
+  fillRect(ctx, 0, 0, W, H, look.bg);
+
+  /* Decorative orbital ring behind the card */
+  const ringColor = look.onDark ? 'rgba(246, 242, 231, 0.13)' : 'rgba(17, 8, 51, 0.1)';
+  drawDottedRing(ctx, W / 2, H * 0.52, 478, ringColor, 2);
+  alphaDraw(ctx, 0.5, () => drawRing(ctx, W / 2, H * 0.52, 520, 2, look.onDark ? 'rgba(246, 242, 231, 0.08)' : 'rgba(17, 8, 51, 0.06)'));
+
+  drawChromeHeader(ctx, W, 72, 40, {
+    onDark: look.onDark,
+    rightLabel: `${pad2(index + 1)} / ${pad2(total)}`,
+    periodLabel,
+  });
+  drawChromeFooter(ctx, W, H, 72, look.onDark);
+
+  const titleText = SLIDE_TITLES[chapter.id];
+  const titleSize = fitCenteredTitle(ctx, titleText, 900, 82, 52, 2);
+  setFont(ctx, titleSize, 800, 'display');
+  const titleLines = Math.min(2, wrapLines(ctx, titleText, 900).length);
+  const titleH = titleLines * titleSize * 0.94;
+
+  const bodySize = 27;
+  const bodyLineHeight = 1.4;
+  const bodyMaxWidth = 880;
+  const bodyMeasure = script.body
+    ? measureWrapped(ctx, script.body, bodyMaxWidth, {
+        size: bodySize,
+        weight: 450,
+        family: 'body',
+        lineHeight: bodyLineHeight,
+        maxLines: 3,
+      })
+    : { height: 0 };
+  const bodyH = bodyMeasure.height;
+
+  const kickerSize = 15;
+  const gapKickerTitle = 12;
+  const gapTitleCard = 30;
+  const gapCardBody = 28;
+  const cardSize = 900;
+  const groupH = 14 + gapKickerTitle + titleH + gapTitleCard + cardSize + (bodyH > 0 ? gapCardBody + bodyH : 0);
+  const areaTop = 112;
+  const areaBottom = H - 116;
+  let y = areaTop + Math.max(0, (areaBottom - areaTop - groupH) / 2);
+
+  drawTracked(ctx, `Chapter ${pad2(index + 1)} / ${pad2(total)}`, W / 2, y, {
+    size: kickerSize,
+    tracking: 2.5,
+    color: look.accent,
+    align: 'center',
+    maxWidth: W - 140,
+  });
+  y += 14 + gapKickerTitle;
+
+  drawWrapped(ctx, titleText, 90, y, 900, {
+    size: titleSize,
+    weight: 800,
+    family: 'display',
+    color: look.fg,
+    lineHeight: 0.94,
+    align: 'center',
+    maxLines: 2,
+  });
+  y += titleH + gapTitleCard;
+
+  drawStoryCard(ctx, squareCard, W / 2, y + cardSize / 2, cardSize, cardSize, {
+    alpha: 1,
+    rotate: 0,
+    scale: 1,
+    shadowColor: look.onDark ? C.gold : C.indigo900,
+    shadowOffset: 18,
+  });
+  y += cardSize + gapCardBody;
+
+  if (bodyH > 0) {
+    drawWrapped(ctx, script.body, 100, y, bodyMaxWidth, {
+      size: bodySize,
+      weight: 450,
+      family: 'body',
+      color: look.muted,
+      lineHeight: bodyLineHeight,
+      align: 'center',
+      maxLines: 3,
+    });
+  }
+}
+
+function drawPortraitChapterFrame(ctx: Ctx, W: number, H: number, prepared: PreparedVideo, index: number, lt: number): void {
+  const scenes = prepared.portraitScenes;
+  const scene = scenes[index];
+  if (!scene) return;
   const e = easeOutCubic(clamp01(lt / TRANSITION_MS));
   if (lt < TRANSITION_MS) {
-    // Card-deck slide: the previous page drifts left and shrinks while the new opaque page
-    // covers it from the right. Opaque incoming pages avoid double-exposed type mid-turn.
-    if (index > 0) {
-      drawSlideCanvas(ctx, W, H, slides[index - 1], { alpha: 1, tx: -W * 0.16 * e, scale: 1 - 0.035 * e });
+    if (index > 0 && scenes[index - 1]) {
+      drawSceneImage(ctx, W, H, scenes[index - 1], { alpha: 1, tx: -W * 0.16 * e, scale: 1 - 0.035 * e });
     }
-    drawSlideCanvas(ctx, W, H, slide, { alpha: 1, tx: W * (1 - e) });
+    drawSceneImage(ctx, W, H, scene, { alpha: 1, tx: W * (1 - e) });
     return;
   }
-  const hold = clamp01((lt - TRANSITION_MS) / Math.max(1, chapterMs - TRANSITION_MS));
-  drawSlideCanvas(ctx, W, H, slide, { alpha: 1, scale: 1 + 0.018 * easeInOutCubic(hold) });
+  // The hold after the slide-in is a still image; the encoder stores it as one long-duration frame.
+  drawSceneImage(ctx, W, H, scene, { alpha: 1 });
 }
 
-interface LandscapeChapterOpts {
-  entering: boolean;
-  outerAlpha: number;
-  periodLabel: string;
-  /** Optional vertical exit offset used when the closing card takes over. */
-  exitLift?: number;
-}
+/* -------------------------------------------------------------------------- */
+/* Landscape scenes (1920×1080 logical, 1280×720 output)                      */
+/* -------------------------------------------------------------------------- */
 
 function drawLandscapeChapter(
   ctx: Ctx,
   W: number,
   H: number,
-  prepared: PreparedVideo,
+  look: SceneLook,
+  _chapter: StoryChapter,
   index: number,
+  total: number,
+  card: HTMLCanvasElement,
+  script: Script,
+  periodLabel: string,
   lt: number,
-  opts: LandscapeChapterOpts,
+  entering: boolean,
+  outerAlpha: number,
 ): void {
-  const { chapters, slides, scripts } = prepared;
-  const chapter = chapters[index];
-  const look = SCENE_LOOKS[chapter.id] ?? SCENE_LOOKS.cover;
-  const script = scripts[index];
-  const slide = slides[index];
-  const { entering, outerAlpha, periodLabel } = opts;
   if (outerAlpha <= 0.001) return;
-
   const M = 88;
   const contentMax = 1080;
-  const TRANS = TRANSITION_MS;
-
-  const pK = entering ? easeOutCubic(clamp01((lt - 10) / 400)) : 1;
-  const pBar = entering ? easeOutCubic(clamp01((lt - 80) / 420)) : 1;
-  const pT = entering ? easeOutCubic(clamp01((lt - 100) / 440)) : 1;
-  const pB = entering ? easeOutCubic(clamp01((lt - 170) / 420)) : 1;
-  const pC = entering ? easeOutCubic(clamp01((lt - 70) / 520)) : 1;
-  const floatY = entering ? 0 : Math.sin((lt - TRANS) / 1200) * 7;
+  const pK = entering ? easeOutCubic(clamp01((lt - 10) / 380)) : 1;
+  const pBar = entering ? easeOutCubic(clamp01((lt - 70) / 380)) : 1;
+  const pT = entering ? easeOutCubic(clamp01((lt - 90) / 400)) : 1;
+  const pB = entering ? easeOutCubic(clamp01((lt - 150) / 390)) : 1;
+  const pC = entering ? easeOutCubic(clamp01((lt - 60) / 480)) : 1;
+  const floatY = 0;
 
   alphaDraw(ctx, outerAlpha, () => {
     fillRect(ctx, 0, 0, W, H, look.bg);
-    ctx.save();
-    if (opts.exitLift) ctx.translate(0, opts.exitLift);
     drawChromeHeader(ctx, W, 72, 38, {
       onDark: look.onDark,
-      rightLabel: `Chapter ${String(chapter.number).padStart(2, '0')} / ${String(chapters.length).padStart(2, '0')}`,
+      rightLabel: `Chapter ${pad2(index + 1)} / ${pad2(total)}`,
       periodLabel,
     });
     drawChromeFooter(ctx, W, H, 72, look.onDark);
-    ctx.restore();
   });
 
-  /* Left column: kicker, accent bar, headline, body */
   alphaDraw(ctx, outerAlpha * pK, () => {
     ctx.save();
-    ctx.translate(-30 * (1 - pK), 0);
+    ctx.translate(-28 * (1 - pK), 0);
     drawTracked(ctx, script.kicker, M, 188, { size: 16, tracking: 2.3, color: look.muted, maxWidth: contentMax });
     ctx.restore();
   });
@@ -748,17 +593,14 @@ function drawLandscapeChapter(
   });
 
   const headlineTop = 258;
-  const headlineSize = (() => {
-    let size = 98;
-    for (; size > 60; size -= 2) {
-      setFont(ctx, size, 800, 'display');
-      if (wrapLines(ctx, script.headline, contentMax).length <= 3) break;
-    }
-    return size;
-  })();
+  const headlineSize = fitCenteredTitle(ctx, script.headline, contentMax, 94, 60, 3);
+  setFont(ctx, headlineSize, 800, 'display');
+  const headlineLines = Math.min(3, wrapLines(ctx, script.headline, contentMax).length);
+  const headlineHeight = headlineLines * headlineSize * 0.98;
+
   alphaDraw(ctx, outerAlpha * pT, () => {
     ctx.save();
-    ctx.translate(0, 38 * (1 - pT));
+    ctx.translate(0, 34 * (1 - pT));
     drawWrapped(ctx, script.headline, M, headlineTop, contentMax, {
       size: headlineSize,
       weight: 800,
@@ -769,27 +611,22 @@ function drawLandscapeChapter(
     });
     ctx.restore();
   });
-  const headlineLines = (() => {
-    setFont(ctx, headlineSize, 800, 'display');
-    return wrapLines(ctx, script.headline, contentMax).slice(0, 3);
-  })();
-  const bodyTop = headlineTop + headlineLines.length * headlineSize * 0.98 + 26;
 
+  const bodyTop = headlineTop + headlineHeight + 26;
   alphaDraw(ctx, outerAlpha * pB, () => {
     ctx.save();
-    ctx.translate(0, 26 * (1 - pB));
-    drawWrapped(ctx, script.body, M, bodyTop, Math.min(contentMax, 1040), {
+    ctx.translate(0, 24 * (1 - pB));
+    drawWrapped(ctx, script.body, M, bodyTop, 1040, {
       size: 27,
       weight: 450,
       family: 'body',
       color: look.muted,
-      lineHeight: 1.5,
+      lineHeight: 1.48,
       maxLines: 4,
     });
     ctx.restore();
   });
 
-  /* Right column: framed 9:16 story card */
   const cardH = 856;
   const cardW = cardH * (9 / 16);
   const cardCx = W - 100 - cardW / 2;
@@ -800,7 +637,7 @@ function drawLandscapeChapter(
     drawDottedRing(ctx, cardCx, cardCy, cardW * 0.8, look.onDark ? 'rgba(246, 242, 231, 0.18)' : 'rgba(17, 8, 51, 0.1)', 2);
   });
 
-  drawStoryCard(ctx, slide, cardCx, cardCy + floatY, cardW, cardH, {
+  drawStoryCard(ctx, card, cardCx, cardCy + floatY, cardW, cardH, {
     alpha: outerAlpha * pC,
     rotate: -0.026 * (1 - pC),
     scale: 0.94 + 0.06 * pC,
@@ -810,18 +647,339 @@ function drawLandscapeChapter(
 }
 
 /* -------------------------------------------------------------------------- */
+/* Intro + outro                                                              */
+/* -------------------------------------------------------------------------- */
+
+function drawIntro(
+  ctx: Ctx,
+  W: number,
+  H: number,
+  format: VideoFormatId,
+  prepared: PreparedVideo,
+  statement: Statement,
+  t: number,
+): void {
+  const exit = 1 - easeInOutCubic((t - (INTRO_MS - 380)) / 380);
+  if (exit <= 0.001) return;
+  const landscape = format === 'landscape';
+
+  alphaDraw(ctx, exit, () => {
+    drawChromeHeader(ctx, W, 72, 38, { onDark: true, rightLabel: 'YOUR YEAR WITH RECEIPTS', periodLabel: statement.period.shortLabel });
+    drawChromeFooter(ctx, W, H, 72, true);
+  });
+
+  const lines = ['Your money', 'went places.'];
+  const pK = fadeAt(t, 50, 480);
+  const pT = fadeAt(t, 120, 640);
+  const pS = fadeAt(t, 330, 560);
+  const pA = fadeAt(t, 170, 760);
+  const floatY = Math.sin(t / 760) * 9;
+  const kicker = `OPay Wrapped · ${statement.period.yearLabel} Edition`;
+
+  if (!landscape) {
+    const cx = W / 2;
+    const M = 80;
+    alphaDraw(ctx, exit * pK, () => {
+      ctx.save();
+      ctx.translate(0, 14 * (1 - pK));
+      drawTracked(ctx, kicker, cx, 202, { size: 15, tracking: 2.4, color: C.mint, align: 'center', maxWidth: W - 2 * M });
+      ctx.restore();
+    });
+
+    const titleSize = fitLinesSize(ctx, lines, W - 2 * M, 126, 56);
+    const titleY = 246;
+    const lineH = titleSize * 0.95;
+    const y2 = titleY + lineH;
+    alphaDraw(ctx, exit * pT, () => {
+      ctx.save();
+      ctx.translate(0, 32 * (1 - pT));
+      drawTextSafe(ctx, lines[0], cx, titleY, titleSize, C.onDark);
+      setFont(ctx, titleSize, 800, 'display');
+      const wentW = ctx.measureText('went ').width;
+      const placesW = ctx.measureText('places.').width;
+      const startX = cx - (wentW + placesW) / 2;
+      drawTextSafe(ctx, 'went ', startX, y2, titleSize, C.onDark, 'left');
+      fillRect(ctx, startX + wentW - 8, y2 + titleSize * 0.08, placesW + 16, titleSize * 0.82, C.mint);
+      drawTextSafe(ctx, 'places.', startX + wentW, y2, titleSize, C.indigo950, 'left');
+      ctx.restore();
+    });
+    const titleBottom = y2 + titleSize;
+
+    alphaDraw(ctx, exit * pS, () => {
+      ctx.save();
+      ctx.translate(0, 20 * (1 - pS));
+      drawWrapped(ctx, 'Your year in money, with receipts.', M, titleBottom + 34, W - 2 * M, {
+        size: 29,
+        weight: 480,
+        family: 'body',
+        color: C.onDarkMuted,
+        lineHeight: 1.38,
+        align: 'center',
+        maxLines: 2,
+      });
+      ctx.restore();
+    });
+
+    const artCx = cx;
+    const artCy = 1250;
+    const ringR = 300;
+    const ringW = 80;
+    const cardSize = 640;
+    alphaDraw(ctx, exit * pA, () => {
+      drawRing(ctx, artCx, artCy, ringR, ringW, C.mint);
+      drawDottedRing(ctx, artCx, artCy, ringR + 62, 'rgba(246,242,231,0.28)', 2);
+    });
+    drawHeroCard(ctx, prepared.card, artCx, artCy + floatY, cardSize, {
+      alpha: exit * pA,
+      rotate: -0.06 - 0.05 * (1 - pA),
+      scale: 0.92 + 0.08 * pA,
+    });
+    alphaDraw(ctx, exit * pA, () => {
+      ctx.save();
+      ctx.translate(artCx - ringR - 12, artCy - 34);
+      ctx.rotate(-0.14);
+      fillRect(ctx, 0, 0, 56, 22, C.gold);
+      ctx.restore();
+    });
+    return;
+  }
+
+  /* Landscape intro */
+  const M = 96;
+  alphaDraw(ctx, exit * pK, () => {
+    ctx.save();
+    ctx.translate(0, 16 * (1 - pK));
+    drawTracked(ctx, kicker, M, 196, { size: 16, tracking: 2.4, color: C.mint });
+    ctx.restore();
+  });
+  const titleSize = fitLinesSize(ctx, lines, W - 2 * M, 144, 64);
+  const titleY = 246;
+  const lineH = titleSize * 0.94;
+  const y2 = titleY + lineH;
+  alphaDraw(ctx, exit * pT, () => {
+    ctx.save();
+    ctx.translate(0, 36 * (1 - pT));
+    drawTextSafe(ctx, lines[0], M, titleY, titleSize, C.onDark, 'left');
+    setFont(ctx, titleSize, 800, 'display');
+    const wentW = ctx.measureText('went ').width;
+    const placesW = ctx.measureText('places.').width;
+    drawTextSafe(ctx, 'went ', M, y2, titleSize, C.onDark, 'left');
+    fillRect(ctx, M + wentW - 8, y2 + titleSize * 0.08, placesW + 16, titleSize * 0.82, C.mint);
+    drawTextSafe(ctx, 'places.', M + wentW, y2, titleSize, C.indigo950, 'left');
+    ctx.restore();
+  });
+  alphaDraw(ctx, exit * pS, () => {
+    ctx.save();
+    ctx.translate(0, 20 * (1 - pS));
+    drawWrapped(ctx, 'Your year in money, with receipts.', M, titleY + 2 * lineH + 32, 880, {
+      size: 31,
+      weight: 480,
+      family: 'body',
+      color: C.onDarkMuted,
+      lineHeight: 1.35,
+      maxLines: 2,
+    });
+    ctx.restore();
+  });
+  const artCx = 1500;
+  const artCy = 525;
+  alphaDraw(ctx, exit * pA, () => {
+    drawRing(ctx, artCx, artCy, 272, 76, C.mint);
+    drawDottedRing(ctx, artCx, artCy, 272 + 60, 'rgba(246,242,231,0.28)', 2);
+  });
+  drawHeroCard(ctx, prepared.card, artCx, artCy + floatY, 590, {
+    alpha: exit * pA,
+    rotate: -0.06 - 0.05 * (1 - pA),
+    scale: 0.92 + 0.08 * pA,
+  });
+  alphaDraw(ctx, exit * pA, () => {
+    ctx.save();
+    ctx.translate(artCx - 272 - 14, artCy - 34);
+    ctx.rotate(-0.14);
+    fillRect(ctx, 0, 0, 56, 22, C.gold);
+    ctx.restore();
+  });
+}
+
+function drawOutro(
+  ctx: Ctx,
+  W: number,
+  H: number,
+  format: VideoFormatId,
+  prepared: PreparedVideo,
+  statement: Statement,
+  analysis: Analysis,
+  ot: number,
+): void {
+  const landscape = format === 'landscape';
+  const enter = easeOutCubic(clamp01(ot / EXIT_TRANSITION_MS));
+
+  alphaDraw(ctx, enter, () => {
+    drawChromeHeader(ctx, W, 72, 38, { onDark: true, rightLabel: 'THAT’S A WRAP', periodLabel: statement.period.shortLabel });
+    drawChromeFooter(ctx, W, H, 72, true);
+  });
+
+  const lines = ['That’s a', 'wrap.'];
+  const pK = fadeAt(ot, 120, 480);
+  const pT = fadeAt(ot, 180, 640);
+  const pS = fadeAt(ot, 380, 520);
+  const pP = fadeAt(ot, 500, 440);
+  const pA = fadeAt(ot, 210, 740);
+  const floatY = Math.sin(ot / 820) * 8;
+  const sub = `${statement.period.label} · ${analysis.txCount} transaction${analysis.txCount === 1 ? '' : 's'} · with receipts`;
+
+  if (!landscape) {
+    const cx = W / 2;
+    alphaDraw(ctx, pK, () => {
+      ctx.save();
+      ctx.translate(0, 14 * (1 - pK));
+      drawTracked(ctx, `The wrap · ${statement.period.yearLabel}`, cx, 196, {
+        size: 15,
+        tracking: 2.4,
+        color: C.mint,
+        align: 'center',
+        maxWidth: W - 160,
+      });
+      ctx.restore();
+    });
+
+    const titleSize = fitLinesSize(ctx, lines, W - 160, 144, 60);
+    const titleY = 236;
+    const lineH = titleSize * 0.95;
+    const y2 = titleY + lineH;
+    const titleBottom = y2 + titleSize;
+    alphaDraw(ctx, pT, () => {
+      ctx.save();
+      ctx.translate(0, 34 * (1 - pT));
+      drawTextSafe(ctx, lines[0], cx, titleY, titleSize, C.onDark);
+      drawTextSafe(ctx, lines[1], cx, y2, titleSize, C.gold);
+      ctx.restore();
+    });
+
+    const subSize = 27;
+    const subWidth = 840;
+    const subMeasure = measureWrapped(ctx, sub, subWidth, {
+      size: subSize,
+      weight: 480,
+      family: 'body',
+      lineHeight: 1.4,
+      maxLines: 2,
+    });
+    const subY = titleBottom + 22;
+    alphaDraw(ctx, pS, () => {
+      ctx.save();
+      ctx.translate(0, 18 * (1 - pS));
+      drawWrapped(ctx, sub, cx - subWidth / 2, subY, subWidth, {
+        size: subSize,
+        weight: 480,
+        family: 'body',
+        color: C.onDarkMuted,
+        lineHeight: 1.4,
+        align: 'center',
+        maxLines: 2,
+      });
+      ctx.restore();
+    });
+
+    const pillY = subY + subMeasure.height + 26;
+    alphaDraw(ctx, pP, () => {
+      ctx.save();
+      ctx.translate(0, 16 * (1 - pP));
+      drawCenteredPill(ctx, 'Share it with the group chat.', cx, pillY, C.mint, C.indigo950);
+      ctx.restore();
+    });
+
+    const artCx = cx;
+    const artCy = Math.max(pillY + 400, 1250);
+    alphaDraw(ctx, pA, () => {
+      drawRing(ctx, artCx, artCy, 286, 76, C.mint);
+      drawDottedRing(ctx, artCx, artCy, 286 + 58, 'rgba(246,242,231,0.28)', 2);
+    });
+    drawHeroCard(ctx, prepared.card, artCx, artCy + floatY, 596, {
+      alpha: pA,
+      rotate: 0.055 + 0.04 * (1 - pA),
+      scale: 0.93 + 0.07 * pA,
+    });
+    alphaDraw(ctx, pA, () => {
+      ctx.save();
+      ctx.translate(artCx - 286 - 10, artCy - 34);
+      ctx.rotate(-0.14);
+      fillRect(ctx, 0, 0, 54, 21, C.gold);
+      ctx.restore();
+    });
+    return;
+  }
+
+  /* Landscape outro */
+  const M = 96;
+  alphaDraw(ctx, pK, () => {
+    ctx.save();
+    ctx.translate(0, 14 * (1 - pK));
+    drawTracked(ctx, `The wrap · ${statement.period.yearLabel}`, M, 196, { size: 16, tracking: 2.4, color: C.mint });
+    ctx.restore();
+  });
+  const titleSize = fitLinesSize(ctx, lines, W - 2 * M, 166, 64);
+  const titleY = 248;
+  const lineH = titleSize * 0.95;
+  const titleBottom = titleY + 2 * lineH;
+  alphaDraw(ctx, pT, () => {
+    ctx.save();
+    ctx.translate(0, 34 * (1 - pT));
+    drawTextSafe(ctx, lines[0], M, titleY, titleSize, C.onDark, 'left');
+    drawTextSafe(ctx, lines[1], M, titleY + lineH, titleSize, C.gold, 'left');
+    ctx.restore();
+  });
+  const subY = titleBottom + 28;
+  alphaDraw(ctx, pS, () => {
+    ctx.save();
+    ctx.translate(0, 18 * (1 - pS));
+    drawWrapped(ctx, sub, M, subY, 960, {
+      size: 29,
+      weight: 480,
+      family: 'body',
+      color: C.onDarkMuted,
+      lineHeight: 1.4,
+      maxLines: 2,
+    });
+    ctx.restore();
+  });
+  alphaDraw(ctx, pP, () => {
+    ctx.save();
+    ctx.translate(0, 16 * (1 - pP));
+    drawPill(ctx, 'Share it with the group chat.', M, subY + 94, C.mint, C.indigo950);
+    ctx.restore();
+  });
+  const artCx = 1500;
+  const artCy = 520;
+  alphaDraw(ctx, pA, () => {
+    drawRing(ctx, artCx, artCy, 272, 74, C.mint);
+    drawDottedRing(ctx, artCx, artCy, 272 + 58, 'rgba(246,242,231,0.28)', 2);
+  });
+  drawHeroCard(ctx, prepared.card, artCx, artCy + floatY, 590, {
+    alpha: pA,
+    rotate: 0.055 + 0.04 * (1 - pA),
+    scale: 0.93 + 0.07 * pA,
+  });
+}
+
+/* -------------------------------------------------------------------------- */
 /* Frame dispatcher                                                           */
 /* -------------------------------------------------------------------------- */
 
 function drawFrameAt(
   ctx: Ctx,
-  format: VideoFormatId,
   prepared: PreparedVideo,
   statement: Statement,
   analysis: Analysis,
   t: number,
 ): void {
-  const { width: W, height: H } = VIDEO_FORMATS[format];
+  const { format, W, H, chapters, chapterMs } = prepared;
+  const landscape = format === 'landscape';
+  const logicalW = landscape ? 1920 : 1080;
+  const logicalH = landscape ? 1080 : 1920;
+  const scaleX = W / logicalW;
+  const scaleY = H / logicalH;
+
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
@@ -829,41 +987,239 @@ function drawFrameAt(
   ctx.imageSmoothingQuality = 'high';
   fillRect(ctx, 0, 0, W, H, C.indigo950);
 
+  const chapterEnd = INTRO_MS + chapters.length * chapterMs;
 
-  const { introMs, outroMs, chapterMs, chapters } = prepared;
-  const chapterEnd = introMs + chapters.length * chapterMs;
-
-  if (t < introMs) {
-    drawIntro(ctx, W, H, format, prepared, statement, t);
+  if (t < INTRO_MS) {
+    ctx.save();
+    ctx.scale(scaleX, scaleY);
+    drawIntro(ctx, logicalW, logicalH, format, prepared, statement, t);
+    ctx.restore();
     return;
   }
+
   if (t < chapterEnd) {
-    const local = t - introMs;
+    const local = t - INTRO_MS;
     const index = Math.min(chapters.length - 1, Math.floor(local / chapterMs));
     const lt = local - index * chapterMs;
-    if (format === 'portrait') {
-      drawPortraitChapter(ctx, W, H, prepared, index, lt);
-    } else {
-      const entering = lt < TRANSITION_MS;
-      const periodLabel = statement.period.shortLabel;
-      if (entering && index > 0) {
-        // Previous scene stays composed underneath while the next cross-fades over it.
-        drawLandscapeChapter(ctx, W, H, prepared, index - 1, chapterMs, { entering: false, outerAlpha: 1, periodLabel });
-      }
-      const outerAlpha = entering ? easeOutCubic(clamp01(lt / TRANSITION_MS)) : 1;
-      drawLandscapeChapter(ctx, W, H, prepared, index, lt, { entering, outerAlpha, periodLabel });
+    const chapter = chapters[index];
+    const script = prepared.scripts[index];
+    const look = SCENE_LOOKS[chapter.id] ?? SCENE_LOOKS.cover;
+
+    if (!landscape) {
+      drawPortraitChapterFrame(ctx, W, H, prepared, index, lt);
+      return;
     }
+
+    ctx.save();
+    ctx.scale(scaleX, scaleY);
+    if (lt < TRANSITION_MS) {
+      if (index > 0) {
+        const prev = chapters[index - 1];
+        const prevLook = SCENE_LOOKS[prev.id] ?? SCENE_LOOKS.cover;
+        drawLandscapeChapter(
+          ctx,
+          logicalW,
+          logicalH,
+          prevLook,
+          prev,
+          index - 1,
+          chapters.length,
+          prepared.landscapeCards[index - 1],
+          prepared.scripts[index - 1],
+          statement.period.shortLabel,
+          chapterMs,
+          false,
+          1,
+        );
+      }
+      const e = easeOutCubic(clamp01(lt / TRANSITION_MS));
+      drawLandscapeChapter(
+        ctx,
+        logicalW,
+        logicalH,
+        look,
+        chapter,
+        index,
+        chapters.length,
+        prepared.landscapeCards[index],
+        script,
+        statement.period.shortLabel,
+        lt,
+        true,
+        e,
+      );
+    } else {
+      drawLandscapeChapter(
+        ctx,
+        logicalW,
+        logicalH,
+        look,
+        chapter,
+        index,
+        chapters.length,
+        prepared.landscapeCards[index],
+        script,
+        statement.period.shortLabel,
+        lt,
+        false,
+        1,
+      );
+    }
+    ctx.restore();
     return;
   }
-  const ot = Math.min(outroMs, t - chapterEnd);
-  drawOutro(ctx, W, H, format, prepared, statement, analysis, ot);
+
+  const ot = Math.min(OUTRO_MS, t - chapterEnd);
+  if (ot < EXIT_TRANSITION_MS && chapters.length > 0) {
+    const e = easeOutCubic(clamp01(ot / EXIT_TRANSITION_MS));
+    const lastIndex = chapters.length - 1;
+    if (!landscape) {
+      const scene = prepared.portraitScenes[lastIndex];
+      if (scene) drawSceneImage(ctx, W, H, scene, { alpha: 1 - e, ty: -H * 0.025 * e, scale: 1 - 0.015 * e });
+    } else {
+      ctx.save();
+      ctx.scale(scaleX, scaleY);
+      const last = chapters[lastIndex];
+      drawLandscapeChapter(
+        ctx,
+        logicalW,
+        logicalH,
+        SCENE_LOOKS[last.id] ?? SCENE_LOOKS.cover,
+        last,
+        lastIndex,
+        chapters.length,
+        prepared.landscapeCards[lastIndex],
+        prepared.scripts[lastIndex],
+        statement.period.shortLabel,
+        chapterMs,
+        false,
+        1 - e,
+      );
+      ctx.restore();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+  }
+
+  ctx.save();
+  ctx.scale(scaleX, scaleY);
+  drawOutro(ctx, logicalW, logicalH, format, prepared, statement, analysis, ot);
+  ctx.restore();
 }
 
 /* -------------------------------------------------------------------------- */
-/* Poster + recorder                                                          */
+/* Preparing scenes                                                           */
 /* -------------------------------------------------------------------------- */
 
-/** Draw a representative still (the opening frame) into the preview canvas. */
+export function chapterDurationMs(chapterCount: number): number {
+  return Math.min(2600, Math.max(1500, Math.floor((TARGET_MS - INTRO_MS - OUTRO_MS) / Math.max(1, chapterCount))));
+}
+
+export function recapVideoDurationMs(chapterCount: number): number {
+  return INTRO_MS + Math.max(1, chapterCount) * chapterDurationMs(chapterCount) + OUTRO_MS;
+}
+
+function yieldToUi(): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, 0));
+}
+
+async function prepareRecapVideo(input: {
+  statement: Statement;
+  analysis: Analysis;
+  options: ShareOptions;
+  format: VideoFormatId;
+  width: number;
+  height: number;
+  signal?: AbortSignal;
+  onProgress?: (progress: VideoProgress) => void;
+}): Promise<PreparedVideo> {
+  const { statement, analysis, options, format, width: W, height: H, signal, onProgress } = input;
+  await ensureShareFonts();
+  const chapters = buildChapters(analysis);
+  const scripts = buildScripts(chapters, statement, analysis, options);
+  const card = await loadImage(RENDERS.card);
+  const portraitScenes: HTMLCanvasElement[] = [];
+  const landscapeCards: HTMLCanvasElement[] = [];
+  const total = chapters.length;
+  const chapterMs = chapterDurationMs(total);
+  const totalMs = INTRO_MS + total * chapterMs + OUTRO_MS;
+
+  for (let index = 0; index < total; index += 1) {
+    if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
+    const chapter = chapters[index];
+    onProgress?.({
+      phase: 'preparing',
+      percent: (index / total) * 78,
+      label: `Composing chapter ${index + 1} / ${total}…`,
+    });
+
+    if (format === 'portrait') {
+      const square = await renderShareCard({
+        slide: chapter.id,
+        format: 'square',
+        statement,
+        analysis,
+        options,
+      });
+      const scene = document.createElement('canvas');
+      scene.width = W;
+      scene.height = H;
+      const sctx = scene.getContext('2d');
+      if (!sctx) throw new Error('Canvas is not available in this browser.');
+      const designScale = W / 1080;
+      sctx.scale(designScale, designScale);
+      drawPortraitScene(
+        sctx,
+        1080,
+        1920,
+        SCENE_LOOKS[chapter.id] ?? SCENE_LOOKS.cover,
+        chapter,
+        index,
+        total,
+        square,
+        scripts[index],
+        statement.period.shortLabel,
+      );
+      portraitScenes.push(scene);
+    } else {
+      const full = await renderShareCard({
+        slide: chapter.id,
+        format: 'story',
+        statement,
+        analysis,
+        options,
+      });
+      const cardCanvas = document.createElement('canvas');
+      cardCanvas.width = 540;
+      cardCanvas.height = 960;
+      const cctx = cardCanvas.getContext('2d');
+      if (!cctx) throw new Error('Canvas is not available in this browser.');
+      cctx.imageSmoothingEnabled = true;
+      cctx.imageSmoothingQuality = 'high';
+      cctx.drawImage(full, 0, 0, cardCanvas.width, cardCanvas.height);
+      landscapeCards.push(cardCanvas);
+    }
+    await yieldToUi();
+  }
+
+  return {
+    format,
+    W,
+    H,
+    chapters,
+    scripts,
+    portraitScenes,
+    landscapeCards,
+    card,
+    chapterMs,
+    totalMs,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Poster                                                                     */
+/* -------------------------------------------------------------------------- */
+
+/** Draw a representative opening frame into the preview canvas. */
 export async function renderRecapVideoPoster(input: {
   statement: Statement;
   analysis: Analysis;
@@ -874,44 +1230,122 @@ export async function renderRecapVideoPoster(input: {
   const { statement, analysis, format, canvas } = input;
   await ensureShareFonts();
   const card = await loadImage(RENDERS.card);
-  const { width, height } = VIDEO_FORMATS[format];
-  canvas.width = width;
-  canvas.height = height;
+  const { width: W, height: H } = VIDEO_FORMATS[format];
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const chapters = buildChapters(analysis).map((chapter, index) => ({ ...chapter, number: index + 1 }));
-  const empty: PreparedVideo = {
+  const prepared: PreparedVideo = {
+    format,
+    W,
+    H,
     chapters,
-    slides: [],
     scripts: [],
+    portraitScenes: [],
+    landscapeCards: [],
     card,
-    introMs: INTRO_MS,
-    outroMs: OUTRO_MS,
-    chapterMs: 4500,
-    totalMs: 0,
+    chapterMs: 2200,
+    totalMs: recapVideoDurationMs(chapters.length),
   };
-  fillRect(ctx, 0, 0, width, height, C.indigo950);
-  drawIntroPoster(ctx, width, height, format, empty, statement);
+  const landscape = format === 'landscape';
+  const logicalW = landscape ? 1920 : 1080;
+  const logicalH = landscape ? 1080 : 1920;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  fillRect(ctx, 0, 0, W, H, C.indigo950);
+  ctx.scale(W / logicalW, H / logicalH);
+  drawIntro(ctx, logicalW, logicalH, format, prepared, statement, Math.min(INTRO_MS - 600, 1700));
 }
 
-function pickMimeType(): string | null {
-  if (typeof MediaRecorder === 'undefined') return null;
-  for (const candidate of MIME_CANDIDATES) {
-    try {
-      if (MediaRecorder.isTypeSupported(candidate)) return candidate;
-    } catch {
-      // keep probing
+/* -------------------------------------------------------------------------- */
+/* Encoding (WebCodecs via Mediabunny, faster than real time)                  */
+/* -------------------------------------------------------------------------- */
+
+async function supportsVideoCodec(codec: string, width: number, height: number, bitrate: number): Promise<boolean> {
+  if (typeof VideoEncoder === 'undefined') return false;
+  try {
+    const result = await VideoEncoder.isConfigSupported({ codec, width, height, bitrate, framerate: FPS });
+    return Boolean(result.supported);
+  } catch {
+    return false;
+  }
+}
+
+async function supportsAudioCodec(codec: string): Promise<boolean> {
+  if (typeof AudioEncoder === 'undefined') return false;
+  try {
+    const result = await AudioEncoder.isConfigSupported({ codec, sampleRate: 48000, numberOfChannels: 2, bitrate: AUDIO_BITRATE });
+    return Boolean(result.supported);
+  } catch {
+    return false;
+  }
+}
+
+async function pickPlan(format: VideoFormatId): Promise<CodecPlan> {
+  const { width, height } = VIDEO_FORMATS[format];
+  const videoBitrate = format === 'portrait' ? 1_800_000 : 2_200_000;
+
+  if (typeof VideoEncoder !== 'undefined' && typeof AudioEncoder !== 'undefined') {
+    /* Modern Chrome/Safari: H.264 MP4 at full 720p, hardware-accelerated where available. */
+    let avcSupported = false;
+    for (const codec of ['avc1.42001E', 'avc1.42001f', 'avc1.4D401E', 'avc1.64001E']) {
+      if (await supportsVideoCodec(codec, width, height, videoBitrate)) {
+        avcSupported = true;
+        break;
+      }
+    }
+    if (avcSupported && (await supportsAudioCodec('mp4a.40.2'))) {
+      return {
+        container: 'mp4',
+        videoCodec: 'avc',
+        audioCodec: 'aac',
+        extension: 'mp4',
+        mime: 'video/mp4',
+        videoBitrate,
+        width,
+        height,
+        fps: FPS,
+      };
+    }
+    /* Software fallback (e.g. Chromium without H.264): smaller frame, 15 fps, VP9/WebM. */
+    const fallbackW = Math.round((width * 0.75) / 2) * 2;
+    const fallbackH = Math.round((height * 0.75) / 2) * 2;
+    const fallbackBitrate = Math.round(videoBitrate * 0.68);
+    if (await supportsAudioCodec('opus')) {
+      if (await supportsVideoCodec('vp09.00.10.08', fallbackW, fallbackH, fallbackBitrate)) {
+        return {
+          container: 'webm',
+          videoCodec: 'vp9',
+          audioCodec: 'opus',
+          extension: 'webm',
+          mime: 'video/webm',
+          videoBitrate: fallbackBitrate,
+          width: fallbackW,
+          height: fallbackH,
+          fps: 15,
+        };
+      }
+      if (await supportsVideoCodec('vp8', fallbackW, fallbackH, fallbackBitrate)) {
+        return {
+          container: 'webm',
+          videoCodec: 'vp8',
+          audioCodec: 'opus',
+          extension: 'webm',
+          mime: 'video/webm',
+          videoBitrate: fallbackBitrate,
+          width: fallbackW,
+          height: fallbackH,
+          fps: 15,
+        };
+      }
     }
   }
-  return null;
+  throw new Error('This browser cannot encode video. Use the latest Chrome, Edge or Safari.');
 }
 
 export function isVideoRecordingSupported(): boolean {
   if (typeof window === 'undefined' || typeof document === 'undefined') return false;
-  if (typeof MediaRecorder === 'undefined') return false;
-  const canvas = document.createElement('canvas');
-  if (typeof canvas.captureStream !== 'function') return false;
-  return pickMimeType() !== null;
+  return typeof VideoEncoder !== 'undefined' && typeof AudioEncoder !== 'undefined' && typeof OfflineAudioContext !== 'undefined';
 }
 
 export function recapVideoFileName(statement: Statement, format: VideoFormatId, options: ShareOptions, extension: 'mp4' | 'webm'): string {
@@ -920,140 +1354,172 @@ export function recapVideoFileName(statement: Statement, format: VideoFormatId, 
   return `opay-wrapped-${period}-recap-video-${format}${suffix ? `-${suffix}` : ''}.${extension}`;
 }
 
+interface FrameSlot {
+  tMs: number;
+  durationMs: number;
+}
+
+function buildFrameSlots(prepared: PreparedVideo, fps: number): FrameSlot[] {
+  const step = 1000 / fps;
+  const slots: FrameSlot[] = [];
+  const { chapters, chapterMs, totalMs } = prepared;
+  const chapterEnd = INTRO_MS + chapters.length * chapterMs;
+
+  for (let t = 0; t < INTRO_MS - 0.001; t += step) {
+    slots.push({ tMs: t, durationMs: step });
+  }
+
+  for (let index = 0; index < chapters.length; index += 1) {
+    const start = INTRO_MS + index * chapterMs;
+    for (let lt = 0; lt < TRANSITION_MS - 0.001; lt += step) {
+      slots.push({ tMs: start + lt, durationMs: step });
+    }
+    /* Settled chapter still: one frame held for the rest of the chapter. */
+    slots.push({
+      tMs: start + TRANSITION_MS,
+      durationMs: Math.max(1, chapterMs - TRANSITION_MS),
+    });
+  }
+
+  for (let t = chapterEnd; t < totalMs - 0.001; t += step) {
+    slots.push({ tMs: t, durationMs: step });
+  }
+  if (slots.length === 0) slots.push({ tMs: 0, durationMs: totalMs });
+
+  for (let index = 0; index < slots.length; index += 1) {
+    const nextStart = index + 1 < slots.length ? slots[index + 1].tMs : totalMs;
+    slots[index].durationMs = Math.max(1, nextStart - slots[index].tMs);
+  }
+  return slots;
+}
+
 /**
- * Render and record the ~1 minute recap reel locally. Drawing happens in real time on the
- * supplied canvas and is captured with MediaRecorder (MP4 where the browser supports it,
- * otherwise WebM). No frame or byte leaves the device.
+ * Render and encode the ~29 second recap reel locally. Scenes are composed once,
+ * frames are encoded with WebCodecs through Mediabunny (MP4/H.264+AAC where
+ * available, otherwise WebM/VP9+Opus) — much faster than real time — and the
+ * selected theme track is mixed in. No bytes leave the device.
  */
 export async function recordRecapVideo(input: RecordRecapVideoInput): Promise<RecordedRecapVideo> {
-  const { statement, analysis, options, format, canvas, onProgress, signal } = input;
-  const mimeType = pickMimeType();
-  if (!mimeType) {
-    throw new Error('This browser cannot record video. Try the latest Chrome, Edge or Safari.');
-  }
-  if (typeof canvas.captureStream !== 'function') {
-    throw new Error('This browser cannot capture a canvas as video.');
+  const { statement, analysis, options, format, musicTrackId, canvas, onProgress, signal } = input;
+  const track = getTrack(musicTrackId);
+  if (!track) throw new Error('Pick a theme track before making your video.');
+  if (!isVideoRecordingSupported()) {
+    throw new Error('This browser cannot encode video. Use the latest Chrome, Edge or Safari.');
   }
 
-  const prepared = await prepareRecapVideo({ statement, analysis, options, format, onProgress });
-  if (signal?.aborted) throw new DOMException('Recording cancelled', 'AbortError');
+  const plan = await pickPlan(format);
+  if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
 
-  const { width, height } = VIDEO_FORMATS[format];
-  canvas.width = width;
-  canvas.height = height;
+  const prepared = await prepareRecapVideo({
+    statement,
+    analysis,
+    options,
+    format,
+    width: plan.width,
+    height: plan.height,
+    signal,
+    onProgress,
+  });
+  if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
+
+  onProgress?.({ phase: 'preparing', percent: 80, label: `Loading “${track.title}”…` });
+  const audioBuffer = await prepareThemeAudioBuffer(track, prepared.totalMs);
+  if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
+
+  onProgress?.({ phase: 'preparing', percent: 96, label: 'Setting up the encoder…' });
+
+  const { W, H } = prepared;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas is not available in this browser.');
 
-  const { totalMs } = prepared;
-  drawFrameAt(ctx, format, prepared, statement, analysis, 0);
-
-  const stream = canvas.captureStream(30);
-  const recorder = new MediaRecorder(stream, {
-    mimeType,
-    videoBitsPerSecond: format === 'landscape' ? 9_000_000 : 8_000_000,
+  const target = new BufferTarget();
+  const output = new Output({
+    format:
+      plan.container === 'mp4'
+        ? new Mp4OutputFormat({ fastStart: 'in-memory' })
+        : new WebMOutputFormat(),
+    target,
   });
-  const chunks: Blob[] = [];
-  recorder.ondataavailable = (event) => {
-    if (event.data && event.data.size > 0) chunks.push(event.data);
-  };
+  const videoSource = new CanvasSource(canvas, {
+    codec: plan.videoCodec,
+    quality: new Quality({ bitrate: plan.videoBitrate }),
+    keyFrameInterval: 2,
+    latencyMode: 'quality',
+  });
+  output.addVideoTrack(videoSource);
+  const audioSource = new AudioBufferSource({
+    codec: plan.audioCodec,
+    quality: new Quality({ bitrate: AUDIO_BITRATE }),
+  });
+  output.addAudioTrack(audioSource, { name: `${track.title} — ${track.artist}` });
+  output.setMetadataTags({
+    title: `OPay Wrapped by Selim Abdulsalam — ${statement.period.label}`,
+    artist: 'OPay Wrapped by Selim Abdulsalam',
+    comment: `Theme: ${track.title} — ${track.artist}`,
+  });
 
-  let aborted = false;
+  /* Variable-duration timeline: dense frames through animated intros, slide-ins and
+     the outro; each settled chapter hold is one long-duration still frame. */
+  const slots = buildFrameSlots(prepared, plan.fps);
+  const totalFrames = slots.length;
+  let cancelled = false;
   const onAbort = () => {
-    aborted = true;
+    cancelled = true;
   };
   signal?.addEventListener('abort', onAbort, { once: true });
 
-  const stopped = new Promise<void>((resolve, reject) => {
-    recorder.onstop = () => resolve();
-    recorder.onerror = () => reject(new Error('The video recorder stopped unexpectedly. Try again.'));
-  });
-
-  let raf = 0;
-  const startedAt = performance.now();
-  let lastReport = 0;
-
-  const cleanup = () => {
-    window.cancelAnimationFrame(raf);
-    signal?.removeEventListener('abort', onAbort);
-    stream.getTracks().forEach((track) => track.stop());
-  };
-
   try {
-    recorder.start(800);
-    onProgress?.({ phase: 'recording', percent: 0, label: 'Recording your Wrapped…' });
+    await output.start();
+    onProgress?.({ phase: 'recording', percent: 0, label: 'Encoding your recap…' });
 
-    await new Promise<void>((resolve, reject) => {
-      const tick = (now: number) => {
-        if (aborted) {
-          window.cancelAnimationFrame(raf);
-          reject(new DOMException('Recording cancelled', 'AbortError'));
-          return;
-        }
-        const elapsed = Math.min(totalMs, now - startedAt);
-        drawFrameAt(ctx, format, prepared, statement, analysis, elapsed);
-        if (now - lastReport > 200 || elapsed >= totalMs) {
-          lastReport = now;
-          const percent = Math.min(100, (elapsed / totalMs) * 100);
-          const secondsLeft = Math.max(0, Math.ceil((totalMs - elapsed) / 1000));
-          onProgress?.({
-            phase: 'recording',
-            percent,
-            label: secondsLeft > 0 ? `${secondsLeft}s left — keep this tab visible` : 'Finishing the file…',
-          });
-        }
-        if (elapsed >= totalMs) {
-          drawFrameAt(ctx, format, prepared, statement, analysis, totalMs);
-          // Give the capture stream one beat to swallow the final frame, then stop cleanly.
-          window.setTimeout(() => {
-            if (recorder.state !== 'inactive') recorder.stop();
-          }, 140);
-          return;
-        }
-        raf = window.requestAnimationFrame(tick);
-      };
-      raf = window.requestAnimationFrame(tick);
+    await audioSource.add(audioBuffer);
 
-      const settle = () => {
-        stopped.then(resolve, reject);
-      };
-      // If abort happens mid-recording, stop the recorder so the promise can reject promptly.
-      const abortCheck = () => {
-        if (aborted && recorder.state !== 'inactive') {
-          try {
-            recorder.stop();
-          } catch {
-            // ignore
-          }
-        }
-      };
-      signal?.addEventListener('abort', abortCheck, { once: true });
-      settle();
-    });
+    for (let frame = 0; frame < totalFrames; frame += 1) {
+      if (cancelled || signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
+      const slot = slots[frame];
+      drawFrameAt(ctx, prepared, statement, analysis, slot.tMs);
+      await videoSource.add(slot.tMs / 1000, slot.durationMs / 1000);
+      if (frame % 3 === 0 || frame === totalFrames - 1) {
+        const percent = ((frame + 1) / totalFrames) * 100;
+        onProgress?.({
+          phase: 'recording',
+          percent,
+          label: `Encoding frame ${frame + 1} / ${totalFrames}…`,
+        });
+        if (frame % 10 === 0) await yieldToUi();
+      }
+    }
 
-    if (aborted) throw new DOMException('Recording cancelled', 'AbortError');
+    if (cancelled || signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
+    onProgress?.({ phase: 'recording', percent: 100, label: 'Finishing the file…' });
+    videoSource.close();
+    audioSource.close();
+    await output.finalize();
 
-    const actualMime = recorder.mimeType || mimeType;
-    const extension: 'mp4' | 'webm' = actualMime.includes('mp4') ? 'mp4' : 'webm';
-    const baseType = actualMime.split(';')[0];
-    const blob = new Blob(chunks, { type: baseType });
-    if (blob.size === 0) throw new Error('The video file came back empty. Try again in another browser.');
-    cleanup();
+    const buffer = target.buffer;
+    if (!buffer || buffer.byteLength === 0) {
+      throw new Error('The video came back empty. Try again in another browser.');
+    }
+    const blob = new Blob([buffer], { type: plan.mime });
     return {
       blob,
-      fileName: recapVideoFileName(statement, format, options, extension),
-      mimeType: baseType,
-      extension,
-      durationMs: totalMs,
-      width,
-      height,
+      fileName: recapVideoFileName(statement, format, options, plan.extension),
+      mimeType: plan.mime,
+      extension: plan.extension,
+      durationMs: prepared.totalMs,
+      width: W,
+      height: H,
     };
   } catch (error) {
     try {
-      if (recorder.state !== 'inactive') recorder.stop();
+      await output.cancel();
     } catch {
-      // ignore
+      // already finalized or cancelled
     }
-    cleanup();
     throw error;
+  } finally {
+    signal?.removeEventListener('abort', onAbort);
   }
 }

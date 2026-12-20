@@ -58,6 +58,7 @@ Files are capped at 25 MB. Parsing is deliberately fussy: headers, section label
 - **No credentials.** It never asks for your OPay login, PIN, OTP, card number or BVN.
 - **No statement storage.** Statement data lives in memory for the tab only. Palette and music choices are saved as harmless preferences. Refreshing or closing the tab clears the statement.
 - **Very few network calls.** The page loads from GitHub Pages, the author credit links to selimabdulsalam.com, and Deezer is contacted only when you preview or use a theme track. Nothing is sent to either service with your statement data. There are no analytics or tracking scripts.
+- **Support is opt-in.** The [Bless my OPay 😂](https://opaywrapped.selimabdulsalam.com/support/) page contacts the existing apex-contact Worker for Paystack checkout and support notes. Notes are emailed through Resend to oasiscreationshub@gmail.com. None of this touches your statement data.
 - **Sharing is opt-in.** Nothing leaves the tab until you save a file or tap a share button.
 
 ## Run it locally
@@ -95,6 +96,7 @@ src/
   App.tsx                  stage flow, file pipeline, session resume
   components/
     Landing.tsx            editorial landing page
+    SupportPage.tsx        Bless my OPay 😂 support page (Paystack + notes)
     UploadDesk.tsx         drag and drop, demo button
     story/                 story screen, chapters, charts
     ShareStudio.tsx        cards, recap PDF and recap video

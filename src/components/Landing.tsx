@@ -668,6 +668,7 @@ export function Landing({ onFile, onDemo, uploadError, onDismissError, hasSessio
                 Start my Wrapped
               </a>
               <a href="#privacy">Privacy &amp; data</a>
+              <a href={`${import.meta.env.BASE_URL}support/`}>Bless my OPay 😂</a>
             </nav>
           </div>
           <p className="site-footer__legal">

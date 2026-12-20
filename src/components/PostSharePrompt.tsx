@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BRAND } from '../lib/brand';
+import { submitSupportNote, type SupportCategory } from '../lib/support';
 import { Icon } from './Icon';
 
 export type PostShareKind = 'card' | 'pdf' | 'video';
@@ -14,9 +14,14 @@ type PromptView = 'main' | 'support' | 'feedback';
 
 const SHARE_URL = 'https://opaywrapped.selimabdulsalam.com/';
 const SHARE_TEXT = 'I just wrapped my year in money with OPay Wrapped.';
-const ISSUE_URL = 'https://github.com/recluse-sage/opaywrapped/issues/new';
+const FEEDBACK_CATEGORIES = ['Say hello', 'Recommendation', 'Report a problem', 'Data looks off'] as const;
 
-const FEEDBACK_CATEGORIES = ['Say hello', 'Suggestion', 'Something is wrong', 'Data looks off', 'Something else'] as const;
+const FEEDBACK_MAP: Record<(typeof FEEDBACK_CATEGORIES)[number], SupportCategory> = {
+  'Say hello': 'talk',
+  Recommendation: 'recommendation',
+  'Report a problem': 'report',
+  'Data looks off': 'report',
+};
 
 function shareIntents() {
   const text = `${SHARE_TEXT} ${SHARE_URL}`;
@@ -37,6 +42,7 @@ export function PostSharePrompt({ open, kind, onClose }: PostSharePromptProps) {
   const [category, setCategory] = useState<(typeof FEEDBACK_CATEGORIES)[number]>('Say hello');
   const [message, setMessage] = useState('');
   const [notice, setNotice] = useState('');
+  const [sendingNote, setSendingNote] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const timerRef = useRef<number | null>(null);
 
@@ -45,6 +51,7 @@ export function PostSharePrompt({ open, kind, onClose }: PostSharePromptProps) {
     setView('main');
     setNotice('');
     setMessage('');
+    setSendingNote(false);
     setCategory('Say hello');
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -110,12 +117,23 @@ export function PostSharePrompt({ open, kind, onClose }: PostSharePromptProps) {
     window.setTimeout(() => onClose(), 650);
   }, [feedbackText, message, onClose]);
 
-  const openFeedbackDraft = () => {
-    if (!message.trim()) return;
-    const title = `[${category}] OPay Wrapped feedback`;
-    const url = `${ISSUE_URL}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(feedbackText())}`;
-    openLink(url);
-    onClose();
+  const sendFeedback = async () => {
+    if (!message.trim() || sendingNote) return;
+    setSendingNote(true);
+    setNotice('');
+    try {
+      await submitSupportNote({
+        category: FEEDBACK_MAP[category],
+        message,
+        page: '/support/',
+      });
+      setNotice('Note sent. Thank you.');
+      window.setTimeout(() => onClose(), 900);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'The note could not be sent. Try again.');
+    } finally {
+      setSendingNote(false);
+    }
   };
 
   if (!open) return null;
@@ -215,15 +233,16 @@ export function PostSharePrompt({ open, kind, onClose }: PostSharePromptProps) {
             <Icon name="heart" size={17} /> Support the project
           </p>
           <p className="post-share__lead">
-            OPay Wrapped is free and independent. The best way to support it is to pass it on to someone who would enjoy it.
+            OPay Wrapped is free and independent. Pass it on to someone who would enjoy it, or bless the pot if it made you
+            smile.
           </p>
           <div className="post-share__actions">
-            <button type="button" className="post-share__btn post-share__btn--primary" onClick={() => setView('main')}>
+            <a className="post-share__btn post-share__btn--primary" href={`${import.meta.env.BASE_URL}support/`}>
+              Bless my OPay 😂
+            </a>
+            <button type="button" className="post-share__btn" onClick={() => setView('main')}>
               Share it
             </button>
-            <a className="post-share__btn" href={BRAND.creatorUrl} target="_blank" rel="noopener noreferrer" onClick={onClose}>
-              Visit selimabdulsalam.com
-            </a>
           </div>
           <button type="button" className="post-share__back" onClick={() => setView('main')}>
             <Icon name="arrow-left" size={14} /> Back
@@ -270,17 +289,17 @@ export function PostSharePrompt({ open, kind, onClose }: PostSharePromptProps) {
             <button
               type="button"
               className="post-share__btn post-share__btn--primary"
-              onClick={openFeedbackDraft}
-              disabled={!message.trim()}
+              onClick={() => void sendFeedback()}
+              disabled={!message.trim() || sendingNote}
             >
-              Open GitHub draft
+              {sendingNote ? 'Sending...' : 'Send note'}
             </button>
             <button type="button" className="post-share__btn" onClick={() => void copyFeedback()} disabled={!message.trim()}>
               Copy message
             </button>
           </div>
           <p className="post-share__fine" role="status" aria-live="polite">
-            {notice || 'Opens a GitHub issue draft with your message ready to post.'}
+            {notice || 'Goes to the inbox. Add an email on the support page if you want a reply.'}
           </p>
           <button type="button" className="post-share__back" onClick={() => setView('main')}>
             <Icon name="arrow-left" size={14} /> Back

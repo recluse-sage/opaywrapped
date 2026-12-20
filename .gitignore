@@ -1,7 +1,35 @@
-node_modules
-dist
-.DS_Store
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+.vite/
+*.tsbuildinfo
+
+# Local env / secrets
+.env
+.env.*
+!.env.example
 *.local
-qa-artifacts
-_research
-.e2e-downloads
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# QA, tests, e2e downloads and research artifacts
+qa-artifacts/
+.e2e-downloads/
+_research/
+coverage/
+playwright-report/
+test-results/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Optional local audio previews (streamed from Deezer at runtime; never committed)
+public/music/

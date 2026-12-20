@@ -244,7 +244,8 @@
 @media (max-width: 720px) {
   .post-share {
     right: 12px;
-    bottom: calc(112px + env(safe-area-inset-bottom));
+    /* Clear the Share Studio action dock, including its status line and safe area. */
+    bottom: calc(158px + env(safe-area-inset-bottom));
     width: min(310px, calc(100vw - 24px));
   }
 }

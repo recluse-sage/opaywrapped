@@ -44,6 +44,16 @@ const TICKER = [
 
 const TICKER_LOOP = [...TICKER, ...TICKER, ...TICKER];
 
+/** Mobile-only affordance under the horizontal swipe decks; hidden on desktop. */
+function SwipeCue({ label }: { label: string }) {
+  return (
+    <p className="swipe-cue" aria-hidden="true">
+      <span>{label}</span>
+      <Icon name="arrow-right" size={15} />
+    </p>
+  );
+}
+
 function HeroLoop() {
   return (
     <svg className="hero-loop" viewBox="0 0 520 520" aria-hidden="true">
@@ -216,7 +226,12 @@ export function Landing({ onFile, onDemo, uploadError, onDismissError, hasSessio
                 <li>No OPay login</li>
                 <li>PDF, Excel or CSV</li>
               </ul>
-
+              {/* Visually first on mobile via CSS order; display:none on desktop so the hero
+                  cascade keeps its original child positions. */}
+              <p className="hero__byline">
+                <span className="hero__byline-issue">OPay Wrapped ’26</span>
+                <AuthorCredit prefix="by" />
+              </p>
             </div>
 
             <div className="hero__stage" aria-label="OPay Wrapped 2026 cover art">
@@ -332,6 +347,7 @@ export function Landing({ onFile, onDemo, uploadError, onDismissError, hasSessio
                   </div>
                 </li>
               </ol>
+              <SwipeCue label="Swipe the three steps" />
 
               <div className="how__actions">
                 <button type="button" className="btn btn--mint btn--large" onClick={openUpload} aria-haspopup="dialog">
@@ -509,6 +525,7 @@ export function Landing({ onFile, onDemo, uploadError, onDismissError, hasSessio
                 </div>
               </Reveal>
             </div>
+            <SwipeCue label="Swipe the chapter cards" />
 
             {FEATURE_FLAGS.landingChapterToc ? (
               <Reveal className="toc" aria-label="Inside the issue">
@@ -575,6 +592,7 @@ export function Landing({ onFile, onDemo, uploadError, onDismissError, hasSessio
                 </p>
               </Reveal>
             </div>
+            <SwipeCue label="Swipe the three promises" />
 
             <div className="privacy__faq">
               <h3 className="privacy__faq-title">The fine print, minus the fine print</h3>

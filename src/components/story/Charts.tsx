@@ -215,7 +215,7 @@ export function CategoryWheel({ categories, totalOut }: CategoryWheelProps) {
           <span>Total money out</span>
           <strong>{formatNaira(totalOut)}</strong>
         </p>
-        <div className="wheel__legend" role="group" aria-label="Spending categories. Choose one to inspect.">
+        <div className="wheel__legend" role="group" aria-label="Spending categories. Choose one to inspect." data-no-swipe>
           {slices.map((slice, index) => (
             <button
               key={slice.key}

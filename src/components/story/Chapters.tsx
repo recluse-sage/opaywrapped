@@ -46,6 +46,7 @@ export function CoverChapter({ statement, analysis }: ChapterProps) {
   const name = displayName(statement);
   return (
     <section className="chapter chapter--cover theme-indigo" aria-labelledby="chapter-cover-title">
+      <span className="chapter__folio" aria-hidden="true">01</span>
       <div className="chapter__inner cover">
         <div className="cover__copy">
           <p className="kicker kicker--gold">OPay Wrapped by Selim Abdulsalam · {statement.period.shortLabel}</p>
@@ -109,6 +110,7 @@ export function CoverChapter({ statement, analysis }: ChapterProps) {
 export function OverviewChapter({ analysis }: ChapterProps) {
   return (
     <section className="chapter chapter--overview theme-paper" aria-labelledby="chapter-overview-title">
+      <span className="chapter__folio" aria-hidden="true">02</span>
       <div className="chapter__inner overview">
         <div className="split-head">
           <div>
@@ -193,6 +195,7 @@ export function BiggestChapter({ analysis }: ChapterProps) {
   const isIn = tx.direction === 'in';
   return (
     <section className="chapter chapter--biggest theme-indigo-deep" aria-labelledby="chapter-biggest-title">
+      <span className="chapter__folio" aria-hidden="true">03</span>
       <div className="chapter__inner biggest">
         <div className="biggest__copy">
           <p className="kicker kicker--gold">The main character</p>
@@ -255,6 +258,7 @@ export function PeakMonthChapter({ statement, analysis }: ChapterProps) {
   const month = peakMonthName(analysis, statement);
   return (
     <section className="chapter chapter--month theme-mint" aria-labelledby="chapter-month-title">
+      <span className="chapter__folio" aria-hidden="true">04</span>
       <div className="chapter__inner month">
         <div className="split-head split-head--mint">
           <div>
@@ -303,6 +307,7 @@ export function RecipientsChapter({ analysis }: ChapterProps) {
   const incoming = analysis.recipientsDirection === 'in';
   return (
     <section className="chapter chapter--recipients theme-indigo" aria-labelledby="chapter-recipients-title">
+      <span className="chapter__folio" aria-hidden="true">05</span>
       <div className="chapter__inner recipients">
         <div className="split-head">
           <div>
@@ -315,11 +320,11 @@ export function RecipientsChapter({ analysis }: ChapterProps) {
         </div>
 
         <div className="recipients__body">
-          <div className="recipients__list-wrap">
+          <div className="recipients__list-wrap" data-no-swipe>
             {rest.length > 0 ? (
               <>
                 <p className="mono-label recipients__list-label">Next on the list</p>
-                <ol className="recipients__list" data-no-swipe>
+                <ol className="recipients__list">
                   {rest.map((person, index) => (
                     <li key={person.name} className="recipient" style={{ '--i': index } as CSSProperties}>
                       <span className="recipient__rank">{String(index + 2).padStart(2, '0')}</span>
@@ -395,6 +400,7 @@ export function RecipientsChapter({ analysis }: ChapterProps) {
 export function CategoriesChapter({ analysis }: ChapterProps) {
   return (
     <section className="chapter chapter--categories theme-paper" aria-labelledby="chapter-categories-title">
+      <span className="chapter__folio" aria-hidden="true">06</span>
       <div className="chapter__inner categories">
         <div className="split-head">
           <div>
@@ -422,6 +428,7 @@ export function ActiveDayChapter({ statement, analysis }: ChapterProps) {
   const { habits } = analysis;
   return (
     <section className="chapter chapter--active-day theme-indigo-deep" aria-labelledby="chapter-active-title">
+      <span className="chapter__folio" aria-hidden="true">07</span>
       <div className="chapter__inner active-day">
         <div className="split-head">
           <div>
@@ -482,6 +489,7 @@ export function FeesChapter({ analysis }: ChapterProps) {
   const { fees } = analysis;
   return (
     <section className="chapter chapter--fees theme-gold" aria-labelledby="chapter-fees-title">
+      <span className="chapter__folio" aria-hidden="true">08</span>
       <div className="chapter__inner fees">
         <div className="fees__head">
           <div>
@@ -563,6 +571,7 @@ export function PersonalityChapter({ statement, analysis }: ChapterProps) {
   const { persona } = analysis;
   return (
     <section className="chapter chapter--personality theme-indigo-deep" aria-labelledby="chapter-persona-title">
+      <span className="chapter__folio" aria-hidden="true">09</span>
       <div className="chapter__inner personality">
         <div className="personality__copy">
           <p className="kicker kicker--mint">Your money personality</p>
@@ -614,6 +623,7 @@ export function PersonalityChapter({ statement, analysis }: ChapterProps) {
 export function ObservationsChapter({ analysis }: ChapterProps) {
   return (
     <section className="chapter chapter--observations theme-paper" aria-labelledby="chapter-observations-title">
+      <span className="chapter__folio" aria-hidden="true">10</span>
       <div className="chapter__inner observations">
         <div className="split-head">
           <div>
@@ -658,6 +668,7 @@ export function FinaleChapter({ statement, analysis, onShare, onOpenSummary, onO
   const top = analysis.recipients[0];
   return (
     <section className="chapter chapter--finale theme-indigo" aria-labelledby="chapter-finale-title">
+      <span className="chapter__folio" aria-hidden="true">11</span>
       <div className="chapter__inner finale">
         <div className="finale__copy">
           <p className="kicker kicker--gold">The wrap</p>

@@ -277,10 +277,10 @@ export function StoryScreen({
     };
   }, [analysis, musicTrack]);
 
-  /* Fit every chapter to its viewport: gently scale a chapter down with CSS zoom when
-     the viewport is too short, on desktop and mobile alike, so mobile Wrapped never
-     scrolls vertically. Mobile rulesets below keep the natural heights close first so
-     the scale stays readable. A second measurement pass guarantees no clipped edge. */
+  /* Fit-to-viewport safety net. Desktop (>960px) gently scales a chapter down with CSS zoom
+     when the window is too short for it. Mobile (≤720px) keeps its own full-viewport mobile
+     layout, and this only trims a few percent when real statement copy runs long. Between
+     721px and 960px chapters keep their natural size. */
   useEffect(() => {
     const viewport = viewportRef.current;
     const slide = currentSlideRef.current;
@@ -293,24 +293,21 @@ export function StoryScreen({
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(() => {
         inner.style.zoom = '';
+        const width = window.innerWidth;
+        if (width > 720 && width <= 960) return;
         const cs = window.getComputedStyle(chapter);
         const pad = (Number.parseFloat(cs.paddingTop) || 0) + (Number.parseFloat(cs.paddingBottom) || 0);
-        const client = viewport.clientHeight;
-        const available = client - pad - 2;
-        const natural = inner.getBoundingClientRect().height;
-        if (available <= 0 || natural <= 0) return;
-        const minScale = window.innerWidth <= 640 ? 0.55 : 0.6;
-        if (natural <= available) return;
-        const initial = Math.max(minScale, Math.min(1, available / natural));
-        inner.style.zoom = String(Math.floor(initial * 1000) / 1000);
-        for (let pass = 0; pass < 3; pass += 1) {
-          const current = Number.parseFloat(inner.style.zoom || '1') || 1;
-          const rendered = inner.getBoundingClientRect().height;
-          const total = Math.max(rendered + pad, chapter.scrollHeight);
-          if (total <= client - 0.5 || current <= minScale) break;
-          const target = Math.max(minScale, current * Math.min(0.995, (client - pad - 1) / Math.max(rendered, 1)));
-          if (target >= current) break;
-          inner.style.zoom = String(Math.floor(target * 1000) / 1000);
+        const mobile = width <= 720;
+        const boxHeight = mobile ? chapter.clientHeight : viewport.clientHeight;
+        const available = boxHeight - pad;
+        /* On mobile, offsetHeight ignores the page-turn transform on the slide, so the
+           measurement is already settled on the first frame. Desktop keeps its original
+           measurement so the layout there stays byte-for-byte the same. */
+        const natural = mobile ? inner.offsetHeight : inner.getBoundingClientRect().height;
+        if (available > 0 && natural > available + 1) {
+          const floor = mobile ? 0.55 : 0.6;
+          const scale = Math.max(floor, Math.min(1, (available - 2) / natural));
+          inner.style.zoom = String(Math.floor(scale * 1000) / 1000);
         }
       });
     };
@@ -318,11 +315,16 @@ export function StoryScreen({
     const observer = new ResizeObserver(fit);
     observer.observe(viewport);
     let cancelled = false;
+    /* One beat after the page turn, re-check the settled chapter (mobile only). */
+    const settleTimer = window.setTimeout(() => {
+      if (!cancelled && window.innerWidth <= 720) fit();
+    }, TRANSITION_MS + 60);
     document.fonts?.ready.then(() => {
       if (!cancelled) fit();
     });
     return () => {
       cancelled = true;
+      window.clearTimeout(settleTimer);
       window.cancelAnimationFrame(frame);
       observer.disconnect();
       inner.style.zoom = '';
@@ -479,7 +481,7 @@ export function StoryScreen({
           <span className="story-header__title">{current.title}</span>
         </p>
         <div className="story-header__actions">
-          <button type="button" className="story-pill" onClick={onOpenSummary}>
+          <button type="button" className="story-pill" onClick={onOpenSummary} aria-label="Open full summary" title="Full summary">
             <Icon name="grid" size={17} />
             <span className="story-pill__label">Full summary</span>
           </button>

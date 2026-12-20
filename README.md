@@ -1,12 +1,12 @@
 <div align="center">
-  <a href="https://recluse-sage.github.io/opaywrapped/">
+  <a href="https://opaywrapped.selimabdulsalam.com/">
     <img src="docs/readme/hero.jpg" alt="OPay Wrapped landing page. Your money went places." width="100%">
   </a>
   <h1>OPay Wrapped</h1>
   <p><b>Your year in money, with receipts.</b><br>
   Drop in a downloaded OPay statement and get a personal year-in-review: biggest month, favourite people, money personality, fees, habits and a full recap you can keep.</p>
   <p>
-    <a href="https://recluse-sage.github.io/opaywrapped/"><img src="https://img.shields.io/badge/Try%20the%20demo-recluse--sage.github.io-1DCF9F?style=for-the-badge&labelColor=210F60" alt="Try OPay Wrapped"></a>
+    <a href="https://opaywrapped.selimabdulsalam.com/"><img src="https://img.shields.io/badge/Try%20the%20demo-live-1DCF9F?style=for-the-badge&labelColor=210F60" alt="Try OPay Wrapped"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-F4C95D?style=for-the-badge&labelColor=210F60" alt="MIT licence"></a>
     <img src="https://img.shields.io/badge/Statements-stay%20in%20your%20tab-F3F1E9?style=for-the-badge&labelColor=210F60" alt="Statements stay in your browser tab">
   </p>
@@ -23,7 +23,7 @@ I built it because "Wrapped" experiences are fun, but they usually live on someo
 
 ## The 30-second tour
 
-1. Open the [live demo](https://recluse-sage.github.io/opaywrapped/).
+1. Open the [live demo](https://opaywrapped.selimabdulsalam.com/).
 2. Press **Try the sample demo**. That builds a fake 340-transaction year in memory, so you can look around without handing over a real statement.
 3. Flip through the chapters with the arrow keys, swipe on your phone, or let it play itself.
 4. Open **Share Studio** to make a card, download the full recap as a PDF, or render a short recap video with theme music.
@@ -134,11 +134,11 @@ The stack is Vite 8, React 19, TypeScript and plain CSS custom properties. No Ta
 - Some insights depend on the columns in your export. No times means no busiest hour. No balances means no kobo-level reconciliation.
 - Categories, personality and observations are deterministic rules made for reflection, not financial advice.
 - Instagram and TikTok do not offer web intents for image posts, so Share Studio falls back to the native share sheet or a manual upload.
-- The custom domain `opaywrapped.selimabdulsalam.com` is configured in the repo, but the [GitHub Pages URL](https://recluse-sage.github.io/opaywrapped/) is the one I can confirm is live right now.
+- The site is live on the custom domain [opaywrapped.selimabdulsalam.com](https://opaywrapped.selimabdulsalam.com/); the default `recluse-sage.github.io/opaywrapped/` address redirects there.
 
 ## Deploying it yourself
 
-The site is a static Vite build. `.github/workflows/deploy.yml` runs `npm ci` and `npm run build` on every push to `main`, then deploys `dist/` to GitHub Pages. `public/CNAME` carries the custom domain for when the DNS record points at GitHub Pages. `public/robots.txt` and `public/sitemap.xml` point at that domain, and `index.html` has matching canonical and Open Graph tags.
+The site is a static Vite build. `.github/workflows/deploy.yml` runs `npm ci` and `npm run build` on every push to `main`, then deploys `dist/` to GitHub Pages. `public/CNAME` and the Cloudflare CNAME record (`opaywrapped → recluse-sage.github.io`, DNS only) point the custom domain at GitHub Pages, with HTTPS enforced. `public/robots.txt` and `public/sitemap.xml` point at that domain, and `index.html` has matching canonical and Open Graph tags.
 
 ## Credits and licence
 

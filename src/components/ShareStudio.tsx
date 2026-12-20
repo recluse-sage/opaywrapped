@@ -137,7 +137,28 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
     const previousOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
     setNativeShareSupported(canNativeShareFiles());
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const focusable = [
+        ...dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ].filter((element) => element.tabIndex !== -1 && element.getClientRects().length > 0);
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    dialog.addEventListener('keydown', onKeyDown);
     return () => {
+      dialog.removeEventListener('keydown', onKeyDown);
       document.documentElement.style.overflow = previousOverflow;
       if (previewUrlRef.current) {
         URL.revokeObjectURL(previewUrlRef.current);
@@ -289,7 +310,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
         error: undefined,
       });
       downloadBlob(recorded.blob, recorded.fileName);
-      setStatus(`Recap video downloaded — ${Math.round(recorded.durationMs / 1000)}s, ${Math.max(0.1, recorded.blob.size / (1024 * 1024)).toFixed(1)} MB (.${recorded.extension}).`);
+      setStatus(`Recap video downloaded: ${Math.round(recorded.durationMs / 1000)}s, ${Math.max(0.1, recorded.blob.size / (1024 * 1024)).toFixed(1)} MB (.${recorded.extension}).`);
       setPostShareKind('video');
     } catch (error) {
       if ((error as DOMException | null)?.name === 'AbortError') {
@@ -340,23 +361,6 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
     }
   };
 
-  const handleNativeShare = async () => {
-    if (busyAction || rendering) return;
-    setBusyAction('native');
-    try {
-      const canvas = await getCanvas();
-      const outcome = await shareCanvasFile(canvas, shareFileName(statement, slide, format, options), caption);
-      if (outcome === 'shared') {
-        setStatus('Shared.');
-        setPostShareKind('card');
-      } else if (outcome === 'unsupported') setStatus('This browser cannot attach the image directly. Download the card, or use X / WhatsApp below.');
-    } catch (error) {
-      setStatus(errorText(error, 'Sharing was not available. Download the card instead.'));
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
   const handleCopyCaption = async () => {
     const ok = await copyText(caption);
     setStatus(ok ? 'Caption copied to clipboard.' : 'We could not copy automatically. Select the caption text and copy it.');
@@ -378,7 +382,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
         return;
       }
       if (rendering) {
-        setStatus('One moment — the card is still rendering.');
+        setStatus('One moment, the card is still rendering.');
         return;
       }
       const canvas = await getCanvas();
@@ -434,7 +438,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
         fileName: result.fileName,
       });
       downloadBlob(result.blob, result.fileName);
-      setStatus(`Recap PDF downloaded — ${result.pages} pages, about ${Math.max(0.1, result.blob.size / (1024 * 1024)).toFixed(1)} MB.`);
+      setStatus(`Recap PDF downloaded: ${result.pages} pages, about ${Math.max(0.1, result.blob.size / (1024 * 1024)).toFixed(1)} MB.`);
       setPostShareKind('pdf');
     } catch (error) {
       setRecap((previous) => ({
@@ -502,7 +506,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
               aria-pressed={mode === 'card'}
               onClick={() => setMode('card')}
             >
-              Share card
+              <Icon name="grid" size={15} /> <span>Card</span>
             </button>
             <button
               type="button"
@@ -510,7 +514,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
               aria-pressed={mode === 'recap'}
               onClick={() => setMode('recap')}
             >
-              Recap PDF
+              <Icon name="file" size={15} /> <span>PDF</span>
             </button>
             <button
               type="button"
@@ -518,7 +522,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
               aria-pressed={mode === 'video'}
               onClick={() => setMode('video')}
             >
-              Recap video
+              <Icon name="video" size={15} /> <span>Video</span>
             </button>
           </div>
           <button type="button" className="studio__close" onClick={closeDialog} aria-label="Close share studio">
@@ -624,7 +628,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
                       <Icon name="copy" size={15} /> Copy caption
                     </button>
                   </div>
-                  <textarea id="studio-caption" className="studio-caption" readOnly rows={4} value={caption} />
+                  <textarea id="studio-caption" className="studio-caption" readOnly rows={3} value={caption} />
                 </section>
               </div>
 
@@ -641,16 +645,6 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
                   >
                     <Icon name="download" size={19} /> {busyAction === 'download' ? 'Preparing…' : 'Download PNG'}
                   </button>
-                  {nativeShareSupported ? (
-                    <button
-                      type="button"
-                      className="btn btn--ghost studio-actions__main studio-actions__native"
-                      onClick={handleNativeShare}
-                      disabled={rendering || busyAction !== null}
-                    >
-                      <Icon name="share" size={19} /> {busyAction === 'native' ? 'Opening…' : 'Share image'}
-                    </button>
-                  ) : null}
                 </div>
                 <div className="studio-platforms" role="group" aria-label="Post to">
                   {PLATFORMS.map((platform) => (
@@ -661,7 +655,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
                       onClick={() => handlePlatform(platform.id)}
                       disabled={rendering || busyAction !== null}
                       title={platform.hint}
-                      aria-label={`${platform.label} — ${platform.hint}`}
+                      aria-label={`${platform.label}: ${platform.hint}`}
                     >
                       <Icon name={platform.icon} size={19} />
                       <span>{platform.label}</span>
@@ -847,12 +841,12 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
                   </div>
                   {!music.track ? (
                     <p className="studio-music-helper">
-                      <Icon name="music" size={15} /> Pick a track to give your video sound — tap one to preview it, or search Deezer.
+                      <Icon name="music" size={15} /> Pick a track to give your video sound. Tap one to preview it, or search Deezer.
                     </p>
                   ) : (
                     <p className="studio-music-picked">
                       <span className="studio-music-picked__dot" aria-hidden="true" />
-                      {music.track?.title} — {music.track?.artist}
+                      {music.track?.title} by {music.track?.artist}
                       <span> · {music.playing ? 'playing preview' : 'tap to preview'}</span>
                     </p>
                   )}

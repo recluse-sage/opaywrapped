@@ -1346,3 +1346,388 @@
   font-weight: 450;
   color: var(--muted);
 }
+
+/* Mobile download studio polish: compact single-row header, icon-only socials,
+   vertical room for the preview, less panel scrolling, card chips on one swipe row. */
+
+.studio__mode {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.studio__mode .icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+@media (max-width: 860px) {
+  .studio__bar {
+    flex-wrap: nowrap;
+    min-height: 52px;
+    padding: 7px 10px;
+    gap: 8px;
+  }
+
+  .studio__bar-title {
+    flex: none;
+    gap: 0;
+  }
+
+  .studio__bar-title h2 {
+    display: none;
+  }
+
+  .studio__bar-title .asterisk {
+    width: 18px;
+    height: 18px;
+  }
+
+  .studio__modes {
+    order: 0;
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    margin-inline: 0;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .studio__mode {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 38px;
+    padding: 5px 4px;
+    gap: 4px;
+    font-size: 0.76rem;
+  }
+
+  .studio__mode .icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  .studio__close {
+    width: 40px;
+    height: 40px;
+    margin-left: 0;
+  }
+
+  .studio__body {
+    grid-template-rows: minmax(200px, 38%) minmax(0, 1fr);
+  }
+
+  .studio__stage {
+    padding: 10px 12px 6px;
+    gap: 4px;
+  }
+
+  .studio__stage-note {
+    font-size: 0.58rem;
+  }
+
+  .studio__preview img {
+    max-height: 100%;
+  }
+
+  .studio__panel {
+    padding: 10px 12px 9px;
+    gap: 9px;
+  }
+
+  .studio-section {
+    gap: 6px;
+    padding-bottom: 9px;
+  }
+
+  .studio-section__head {
+    min-height: 24px;
+  }
+
+  .studio-label {
+    font-size: 0.58rem;
+  }
+
+  .studio-formats {
+    gap: 5px;
+  }
+
+  .studio-format {
+    gap: 0;
+    padding: 6px 4px 5px;
+  }
+
+  .studio-format__shape {
+    margin-bottom: 3px;
+  }
+
+  .studio-format__shape[data-shape='portrait'] {
+    width: 15px;
+    height: 19px;
+  }
+
+  .studio-format__shape[data-shape='square'] {
+    width: 17px;
+    height: 17px;
+  }
+
+  .studio-format__shape[data-shape='story'] {
+    width: 12px;
+    height: 20px;
+  }
+
+  .studio-format__name {
+    font-size: 0.78rem;
+  }
+
+  .studio-format__ratio {
+    font-size: 0.58rem;
+  }
+
+  .studio-format__hint {
+    font-size: 0.58rem;
+    line-height: 1.15;
+  }
+
+  .studio-fieldset {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .studio-fieldset legend {
+    grid-column: 1 / -1;
+    margin-bottom: 1px;
+  }
+
+  .studio-switch {
+    align-items: center;
+    gap: 6px;
+    padding: 6px 7px;
+  }
+
+  .studio-switch__track {
+    width: 34px;
+    height: 20px;
+    margin-top: 0;
+  }
+
+  .studio-switch__thumb {
+    top: 2px;
+    left: 2px;
+    width: 13px;
+    height: 13px;
+  }
+
+  .studio-switch input:checked + .studio-switch__track .studio-switch__thumb {
+    transform: translateX(14px);
+  }
+
+  .studio-switch__text strong {
+    font-size: 0.76rem;
+    line-height: 1.2;
+  }
+
+  .studio-switch__text small {
+    display: none;
+  }
+
+  .studio-slides {
+    display: flex;
+    grid-template-columns: none;
+    gap: 5px;
+    margin: 0 -12px;
+    padding: 2px 12px 5px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 12px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .studio-slides::-webkit-scrollbar {
+    display: none;
+  }
+
+  .studio-slide {
+    flex: 0 0 auto;
+    min-height: 34px;
+    padding: 5px 8px;
+    gap: 5px;
+    font-size: 0.72rem;
+    scroll-snap-align: start;
+  }
+
+  .studio-slide__num {
+    font-size: 0.56rem;
+  }
+
+  .studio-copy {
+    min-height: 26px;
+    padding: 2px;
+    font-size: 0.72rem;
+  }
+
+  .studio-caption {
+    min-height: 68px;
+    padding: 7px 8px;
+    font-size: 0.78rem;
+    line-height: 1.38;
+    font-variant-caps: all-small-caps;
+    letter-spacing: 0.015em;
+  }
+
+  .studio__dock {
+    gap: 6px;
+    padding: 7px 12px max(8px, env(safe-area-inset-bottom));
+  }
+
+  .studio__dock .studio-status {
+    min-height: 0;
+    font-size: 0.68rem;
+    line-height: 1.3;
+  }
+
+  .studio__dock .studio-status:empty {
+    display: none;
+  }
+
+  .studio__dock .studio-actions {
+    gap: 6px;
+  }
+
+  .studio__dock .studio-actions__main {
+    flex: 1 1 100%;
+    width: 100%;
+    min-height: 46px;
+    padding: 9px 10px;
+    font-size: 0.86rem;
+  }
+
+  .studio-platforms {
+    gap: 5px;
+  }
+
+  .studio__dock .studio-platform {
+    min-height: 42px;
+    padding: 0;
+  }
+
+  .studio-platform span {
+    display: none;
+  }
+
+  .studio__dock .studio-platform .icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .studio__dock .studio-recap-btn {
+    min-height: 46px;
+  }
+
+  /* Recap PDF panel: compact contents grid, remove repeated notes */
+  .studio-toc {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 8px;
+    font-size: 0.68rem;
+  }
+
+  .studio-toc li {
+    padding: 4px 0;
+    gap: 5px;
+  }
+
+  .studio-hint,
+  .studio-foot {
+    display: none;
+  }
+
+  .studio-recap-lead {
+    font-size: 0.78rem;
+    line-height: 1.4;
+  }
+
+  .studio-recap-title {
+    font-size: 1.18rem;
+  }
+}
+
+@media (max-width: 860px) and (max-height: 760px) {
+  .studio__body {
+    grid-template-rows: minmax(172px, 34%) minmax(0, 1fr);
+  }
+}
+
+/* Mobile PDF/video panels: trim repeated notes and make room for controls. */
+@media (max-width: 860px) {
+  .studio__panel {
+    gap: 7px;
+  }
+
+  .studio-section {
+    padding-bottom: 7px;
+  }
+
+  .studio-body:has(.studio__stage--recap),
+  .studio__body:has(.studio__stage--recap) {
+    grid-template-rows: minmax(190px, 32%) minmax(0, 1fr);
+  }
+
+  .studio__stage--recap .studio__recap-quote {
+    font-size: 1.02rem;
+  }
+
+  .studio__stage--recap .author-credit {
+    font-size: 0.72rem;
+  }
+
+  .studio-toc {
+    display: none;
+  }
+
+  .studio-recap-lead {
+    display: none;
+  }
+
+  .studio-music-helper {
+    display: none;
+  }
+
+  .music-picker__note {
+    font-size: 0.68rem;
+  }
+
+  .studio-music-picked {
+    font-size: 0.74rem;
+  }
+}
+
+/* Card panel final trim: no panel scroll at 390x844. */
+@media (max-width: 860px) {
+  .studio__panel {
+    padding: 7px 12px 5px;
+  }
+
+  .studio-section {
+    padding-bottom: 4px;
+  }
+
+  .studio-caption {
+    min-height: 58px;
+  }
+}
+
+/* Final card-panel fit at 390x844. */
+@media (max-width: 860px) {
+  .studio__panel {
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+
+  .studio-caption {
+    min-height: 54px;
+  }
+}

@@ -1048,7 +1048,7 @@ function paintActiveDay(b: Board) {
     { label: 'Busiest weekday', value: analysis.habits.busiestWeekday.label, detail: `${analysis.habits.busiestWeekday.count} transactions · ${formatPercent(analysis.habits.busiestWeekday.share)}` },
     {
       label: 'Busiest hour',
-      value: analysis.habits.busiestHour != null ? weekdayHourLabel(analysis.habits.busiestHour) : '—',
+      value: analysis.habits.busiestHour != null ? weekdayHourLabel(analysis.habits.busiestHour) : '–',
       detail: analysis.habits.timedCount > 0 ? `from ${analysis.habits.timedCount} timed rows` : 'no times in file',
     },
     { label: 'Active days', value: `${analysis.habits.activeDays} / ${analysis.habits.daysInPeriod}`, detail: `longest streak ${analysis.habits.longestStreak} day${analysis.habits.longestStreak === 1 ? '' : 's'}` },
@@ -1467,8 +1467,8 @@ function paintFinale(b: Board) {
   const rows: Array<[string, string]> = [
     ['Money in', b.amt(analysis.totalIn)],
     ['Money out', b.amt(analysis.totalOut)],
-    ['Biggest month', peak ? peak.fullLabel : '—'],
-    [incoming ? 'Top sender' : 'Top recipient', top ? (b.options.hideNames ? recipientTopName(b, top, 0, incoming) : top.name) : '—'],
+    ['Biggest month', peak ? peak.fullLabel : '–'],
+    [incoming ? 'Top sender' : 'Top recipient', top ? (b.options.hideNames ? recipientTopName(b, top, 0, incoming) : top.name) : '–'],
     ['Money personality', analysis.persona.name],
   ];
 
@@ -1510,43 +1510,50 @@ function paintFinale(b: Board) {
     return;
   }
 
-  const slipX = W - M - slipW;
-  const slipY = b.contentTop + (b.compact ? 6 : 18);
-  const textW = slipX - M - pick(b, 30, 24, 0);
+  /* Portrait and square: a full-height poster. Type sits on top, then the
+     summary slip and the card art share the lower stage instead of leaving a
+     dead half-card beneath the copy. */
+  const fullSlipW = pick(b, 560, 520, 0);
+  const fullSlipPad = pick(b, 26, 24, 0);
+  const fullRowGap = pick(b, 12, 10, 0);
+  const fullValueSize = pick(b, 31, 28, 0);
+  const fullRowH = labelH + 4 + fullValueSize + fullRowGap;
+  const fullSlipH = fullSlipPad + 16 + 14 + 6 + rows.length * fullRowH + 2 + fullSlipPad;
+  const noteY = b.contentBottom - 26;
+  const stageBottom = b.contentBottom - 52;
+
   drawTracked(ctx, 'The wrap', M, b.contentTop, { size: 13, color: C.gold, tracking: 2.1 });
   let y = b.contentTop + 24;
-  y = drawWrapped(ctx, b.mc(finaleHeadline(statement)), M, y, textW, {
-    size: pick(b, 86, 70, 0),
+  y = drawWrapped(ctx, b.mc(finaleHeadline(statement)), M, y, W - M * 2, {
+    size: pick(b, 110, 94, 0),
     weight: 800,
     family: 'display',
     color: C.onDark,
     lineHeight: 0.94,
+    maxLines: 2,
   });
-  y += 14;
-  y = drawWrapped(ctx, finaleCopy(), M, y, textW, {
-    size: pick(b, 25, 22, 0),
+  y += pick(b, 16, 14, 0);
+  y = drawWrapped(ctx, finaleCopy(), M, y, pick(b, 790, 750, 0), {
+    size: pick(b, 29, 27, 0),
     weight: 450,
     color: C.onDarkMuted,
-    lineHeight: 1.5,
+    lineHeight: 1.45,
   });
-  y += pick(b, 26, 20, 0);
-  // Stamp/seal under the copy
-  const sealR = pick(b, 70, 58, 0);
-  const sealCx = M + sealR + 8;
-  const sealCy = Math.min(b.contentBottom - sealR - 8, y + sealR + 10);
-  strokeCircle(ctx, sealCx, sealCy, sealR, C.gold, 2);
-  strokeCircle(ctx, sealCx, sealCy, sealR - 9, 'rgba(244,201,93,0.45)', 1.2, [3, 6]);
-  asterisk(ctx, sealCx, sealCy - 12, 13, C.gold, 0, 2.4);
-  drawTracked(ctx, 'Made for the', sealCx, sealCy + 8, { size: 10, color: C.gold, tracking: 1.5, align: 'center' });
-  drawTracked(ctx, 'group chat', sealCx, sealCy + 24, { size: 10, color: C.gold, tracking: 1.5, align: 'center' });
-  drawTracked(ctx, 'Unofficial · 2026', sealCx, sealCy + 40, { size: 8.5, color: C.gold, tracking: 1.3, align: 'center' });
 
-  drawSummarySlip(b, slipX, slipY, slipW, slipH, rows, slidePad, labelH, valueSize, rowGap, statement.period.shortLabel);
+  const artSize = pick(b, 430, 360, 0);
+  const artCx = W - M - artSize * 0.38;
+  const artCy = stageBottom - artSize * 0.5 - 2;
+  strokeCircle(ctx, artCx, artCy, artSize * 0.37, 'rgba(29,207,159,0.2)', pick(b, 26, 22, 0));
+  drawImageAt(ctx, b.imgs.card, artCx, artCy, artSize, 0.08);
 
-  const cardSize = pick(b, 330, 238, 0);
-  const cardCx = slipX + slipW * 0.66;
-  const cardCy = Math.min(b.contentBottom - cardSize / 2 - 2, slipY + slipH + cardSize * 0.42);
-  drawImageAt(ctx, b.imgs.card, cardCx, cardCy, cardSize, 0.09);
+  const slipY = Math.max(y + pick(b, 26, 20, 0), stageBottom - fullSlipH);
+  drawSummarySlip(b, M, slipY, fullSlipW, fullSlipH, rows, fullSlipPad, labelH, fullValueSize, fullRowGap, statement.period.shortLabel);
+  drawTracked(ctx, '11 chapters · 3 share formats · 1 full recap', W - M, noteY, {
+    size: 11.5,
+    color: C.onDarkMuted,
+    tracking: 1.5,
+    align: 'right',
+  });
 }
 
 function drawSummarySlip(
@@ -1617,6 +1624,11 @@ const PAINTERS: Record<SlideId, (b: Board) => void> = {
 
 let rendersPromise: Promise<RenderSet> | null = null;
 
+/** Warm fonts and image atlases while the story plays so Share Studio opens instantly. */
+export function warmShareRenderAssets(): Promise<unknown> {
+  return Promise.all([ensureShareFonts(), preloadShareRenders()]);
+}
+
 export function preloadShareRenders(): Promise<RenderSet> {
   if (!rendersPromise) {
     rendersPromise = Promise.all([
@@ -1673,7 +1685,7 @@ function paintAppendixOne(ctx: Ctx, W: number, H: number, statement: Statement, 
   const innerW = W - M * 2;
   drawTracked(ctx, 'The full recap', M, b.contentTop, { size: 13, color: C.indigo900, tracking: 2.1 });
   let y = b.contentTop + 24;
-  y = drawWrapped(ctx, b.mc(`${displayName(statement, options.hideNames) ?? 'Your'} ${displayName(statement, options.hideNames) ? 'Wrapped' : 'year'} — the numbers, on paper.`), M, y, innerW, {
+  y = drawWrapped(ctx, b.mc(`${displayName(statement, options.hideNames) ?? 'Your'} ${displayName(statement, options.hideNames) ? 'Wrapped' : 'year'} , the numbers on paper.`), M, y, innerW, {
     size: 72,
     weight: 800,
     family: 'display',
@@ -1706,10 +1718,10 @@ function paintAppendixOne(ctx: Ctx, W: number, H: number, statement: Statement, 
   const peak = analysis.peakMonth;
   const top = analysis.recipients[0];
   const glance: Array<[string, string]> = [
-    ['Biggest single transaction', analysis.biggest ? `${b.amt(analysis.biggest.amount)} · ${b.options.hideNames ? biggestDisplayName(b, analysis.biggest) : analysis.biggest.counterparty} · ${formatISOShort(analysis.biggest.date)}` : '—'],
-    ['Highest spending month', peak ? `${peak.fullLabel} · ${b.amt(peak.outflow)} out (${formatPercent(analysis.peakMonthShare)})` : '—'],
-    ['Most financially active day', analysis.activeDay ? `${analysis.activeDay.label} · ${analysis.activeDay.count} transactions` : '—'],
-    [analysis.recipientsDirection === 'in' ? 'Most frequent sender' : 'Most frequent recipient', top ? `${b.options.hideNames ? recipientTopName(b, top, 0, analysis.recipientsDirection === 'in') : top.name} · ${top.count}× · ${b.amt(top.total)}` : '—'],
+    ['Biggest single transaction', analysis.biggest ? `${b.amt(analysis.biggest.amount)} · ${b.options.hideNames ? biggestDisplayName(b, analysis.biggest) : analysis.biggest.counterparty} · ${formatISOShort(analysis.biggest.date)}` : '–'],
+    ['Highest spending month', peak ? `${peak.fullLabel} · ${b.amt(peak.outflow)} out (${formatPercent(analysis.peakMonthShare)})` : '–'],
+    ['Most financially active day', analysis.activeDay ? `${analysis.activeDay.label} · ${analysis.activeDay.count} transactions` : '–'],
+    [analysis.recipientsDirection === 'in' ? 'Most frequent sender' : 'Most frequent recipient', top ? `${b.options.hideNames ? recipientTopName(b, top, 0, analysis.recipientsDirection === 'in') : top.name} · ${top.count}× · ${b.amt(top.total)}` : '–'],
     ['Money personality', `${analysis.persona.name} · ${analysis.persona.tagline}`],
     ['Transaction charges & fees', `${b.amt(analysis.fees.total)} across ${analysis.fees.count} fee event${analysis.fees.count === 1 ? '' : 's'} (${formatPercent(analysis.fees.shareOfOut)} of money out)`],
   ];
@@ -1831,7 +1843,7 @@ function paintAppendixTwo(ctx: Ctx, W: number, H: number, statement: Statement, 
         `Busiest weekday: ${analysis.habits.busiestWeekday.label} (${analysis.habits.busiestWeekday.count})`,
         `Busiest hour: ${analysis.habits.busiestHour != null ? weekdayHourLabel(analysis.habits.busiestHour) : 'not in file'}`,
         `Longest streak: ${analysis.habits.longestStreak} days`,
-        `After-hours share: ${analysis.habits.timedCount > 0 ? formatPercent(analysis.habits.nightShare) : '—'}`,
+        `After-hours share: ${analysis.habits.timedCount > 0 ? formatPercent(analysis.habits.nightShare) : '–'}`,
       ],
     },
     {
@@ -1928,7 +1940,7 @@ function paintAppendixTwo(ctx: Ctx, W: number, H: number, statement: Statement, 
   const bw = innerW - 56;
   drawTracked(ctx, 'Statement check', bx, boxY + 22, { size: 11.5, color: C.gold, tracking: 1.9 });
   const v = statement.validation;
-  const statusLabel = v.status === 'reconciled' ? 'Reconciled to the kobo' : v.status === 'partial' ? 'Partly reconciled — check warnings' : 'Rows validated';
+  const statusLabel = v.status === 'reconciled' ? 'Reconciled to the kobo' : v.status === 'partial' ? 'Partly reconciled: check warnings' : 'Rows validated';
   const countLine = `${v.rowsRead} rows read · ${v.rowsParsed} parsed · ${v.internalPairs} internal pair${v.internalPairs === 1 ? '' : 's'} matched · ${v.duplicatesRemoved} duplicates removed · ${v.rowsSkipped} skipped · ${v.warnings.length} warning${v.warnings.length === 1 ? '' : 's'}.`;
   drawText(ctx, countLine, bx, boxY + 46, { size: 16, weight: 450, color: C.onDark, maxWidth: bw });
   let by = boxY + 76;

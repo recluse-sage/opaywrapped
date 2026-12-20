@@ -549,7 +549,7 @@ export function buildChapters(analysis: Analysis): StoryChapter[] {
 }
 
 export function weekdayHourLabel(hour: number | null): string {
-  if (hour == null) return '—';
+  if (hour == null) return '–';
   const suffix = hour >= 12 ? 'p.m.' : 'a.m.';
   const h = hour % 12 === 0 ? 12 : hour % 12;
   return `${h} ${suffix}`;

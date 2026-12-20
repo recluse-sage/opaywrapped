@@ -572,3 +572,47 @@
     animation: none;
   }
 }
+
+/* Predictive search cleanup: clear button inside the field, selected track block. */
+.music-search__box {
+  position: relative;
+}
+
+.music-search__clear {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+}
+
+.music-search__clear:hover:not(:disabled) {
+  background: var(--paper-deep);
+  color: var(--ink);
+}
+
+.music-picker__selected {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 4px;
+}
+
+.music-picker__selected > .mono-label {
+  font-size: 0.52rem;
+  color: var(--muted);
+}
+
+.music-picker--compact .music-picker__selected {
+  gap: 3px;
+}
+
+.music-search__input::-webkit-search-cancel-button,
+.music-search__input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}

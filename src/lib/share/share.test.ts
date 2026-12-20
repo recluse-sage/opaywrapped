@@ -102,12 +102,14 @@ describe('masking', () => {
 });
 
 describe('captions', () => {
-  it('credits Selim Abdulsalam with the creator URL and marks the product unofficial', () => {
+  it('writes natural lowercase copy with only the website as credit', () => {
     const caption = buildCaption(statement, analysis, 'finale', open);
-    expect(caption).toContain(BRAND.creatorUrl);
-    expect(caption).toContain('unofficial');
-    expect(caption).toContain('OPay Wrapped by Selim Abdulsalam');
+    expect(caption).toContain(BRAND.siteUrl);
+    expect(caption).not.toContain('Selim Abdulsalam');
+    expect(caption).not.toContain('money personality');
+    expect(caption).not.toContain('—');
     expect(caption).toContain('sample demo');
+    expect(caption).toContain('that is a wrap');
   });
 
   it('never leaks hidden amounts, names or the account holder when privacy is on', () => {
@@ -118,7 +120,7 @@ describe('captions', () => {
       expect(caption).not.toContain('Adaeze');
       expect(caption).not.toContain('Chinedu');
       expect(caption).not.toContain('Chinedu Okafor');
-      expect(caption).toContain(BRAND.creatorUrl);
+      expect(caption).toContain(BRAND.siteUrl);
     }
   });
 

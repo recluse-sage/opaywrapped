@@ -49,8 +49,8 @@ export function AuthorCredit({ className, prefix = 'by' }: AuthorCreditProps) {
         href={BRAND.creatorUrl}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label="Selim Abdulsalam — open selimabdulsalam.com in a new tab"
-        title="Selim Abdulsalam — selimabdulsalam.com"
+        aria-label="Selim Abdulsalam: open selimabdulsalam.com in a new tab"
+        title="Selim Abdulsalam: selimabdulsalam.com"
       >
         Selim Abdulsalam
       </a>

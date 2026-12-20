@@ -13,7 +13,7 @@ interface PostSharePromptProps {
 type PromptView = 'main' | 'support' | 'feedback';
 
 const SHARE_URL = 'https://opaywrapped.selimabdulsalam.com/';
-const SHARE_TEXT = 'I just wrapped my year in money with OPay Wrapped by Selim Abdulsalam.';
+const SHARE_TEXT = 'I just wrapped my year in money with OPay Wrapped.';
 const ISSUE_URL = 'https://github.com/recluse-sage/opaywrapped/issues/new';
 
 const FEEDBACK_CATEGORIES = ['Say hello', 'Suggestion', 'Something is wrong', 'Data looks off', 'Something else'] as const;
@@ -52,15 +52,24 @@ export function PostSharePrompt({ open, kind, onClose }: PostSharePromptProps) {
         onClose();
       }
     };
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (target && target.closest('.post-share')) return;
+      onClose();
+    };
     window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+    };
   }, [open, kind, onClose]);
 
   /* Keep the popup tiny: auto-dismiss the main view, but stay open while the
      listener is reading support or writing a note. */
   useEffect(() => {
     if (!open || view !== 'main') return undefined;
-    timerRef.current = window.setTimeout(() => onClose(), 9000);
+    timerRef.current = window.setTimeout(() => onClose(), 6000);
     return () => {
       if (timerRef.current) window.clearTimeout(timerRef.current);
     };
@@ -74,10 +83,16 @@ export function PostSharePrompt({ open, kind, onClose }: PostSharePromptProps) {
     } catch {
       setNotice('Could not copy automatically.');
     }
-  }, []);
+    window.setTimeout(() => onClose(), 650);
+  }, [onClose]);
 
   const openLink = (url: string) => {
     window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const shareOut = (url: string) => {
+    openLink(url);
+    onClose();
   };
 
   const feedbackText = useCallback(() => {
@@ -92,14 +107,15 @@ export function PostSharePrompt({ open, kind, onClose }: PostSharePromptProps) {
     } catch {
       setNotice('Could not copy automatically.');
     }
-  }, [feedbackText, message]);
+    window.setTimeout(() => onClose(), 650);
+  }, [feedbackText, message, onClose]);
 
   const openFeedbackDraft = () => {
     if (!message.trim()) return;
     const title = `[${category}] OPay Wrapped feedback`;
     const url = `${ISSUE_URL}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(feedbackText())}`;
     openLink(url);
-    setNotice('Opened a GitHub draft. Post it there to send.');
+    onClose();
   };
 
   if (!open) return null;
@@ -136,7 +152,7 @@ export function PostSharePrompt({ open, kind, onClose }: PostSharePromptProps) {
             <button
               type="button"
               className="post-share__icon-btn"
-              onClick={() => openLink(intents.x)}
+              onClick={() => shareOut(intents.x)}
               aria-label="Share on X"
               title="Share on X"
             >
@@ -145,7 +161,7 @@ export function PostSharePrompt({ open, kind, onClose }: PostSharePromptProps) {
             <button
               type="button"
               className="post-share__icon-btn"
-              onClick={() => openLink(intents.whatsapp)}
+              onClick={() => shareOut(intents.whatsapp)}
               aria-label="Share on WhatsApp"
               title="Share on WhatsApp"
             >
@@ -205,7 +221,7 @@ export function PostSharePrompt({ open, kind, onClose }: PostSharePromptProps) {
             <button type="button" className="post-share__btn post-share__btn--primary" onClick={() => setView('main')}>
               Share it
             </button>
-            <a className="post-share__btn" href={BRAND.creatorUrl} target="_blank" rel="noopener noreferrer">
+            <a className="post-share__btn" href={BRAND.creatorUrl} target="_blank" rel="noopener noreferrer" onClick={onClose}>
               Visit selimabdulsalam.com
             </a>
           </div>

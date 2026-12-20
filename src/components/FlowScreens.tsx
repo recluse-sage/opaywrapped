@@ -215,14 +215,17 @@ export function ValidationScreen({ statement, onStart, onChooseAnother, onHome }
   const titleLead = reconciled ? 'Your statement' : partial ? 'Almost everything' : 'Your statement';
   const titleMark = reconciled ? 'checks out.' : partial ? 'lines up.' : 'is ready.';
   const lead = reconciled
-    ? 'Every row was read on this device and checked against the opening balance, credits, debits and closing balance in your file. The numbers match to the kobo.'
+    ? 'Every row was read on this device and matched your opening and closing balances to the kobo.'
     : partial
-      ? 'We found your transactions and checked them against the summary in your file. A couple of checks did not match, so take a look before you share. Your Wrapped still uses the parsed transaction rows.'
-      : 'We read and validated every row. This file does not include opening and closing balances, so there is no statement-level balance to check against, but your totals come straight from the transaction rows.';
+      ? 'We found your transactions and checked them against the summary. A couple of checks did not match, so review them before sharing.'
+      : 'Every row was read and validated. This file has no opening or closing balances, so totals come straight from the rows.';
   const statusLabel = reconciled ? 'Reconciled' : partial ? 'Needs a look' : 'Rows validated';
 
   /* Demo notice: the "Sample demo" word fades out after a few seconds, leaving the spark alone. Hover or focus brings the full note back. */
   const [demoCollapsed, setDemoCollapsed] = useState(false);
+  const [checksExpanded, setChecksExpanded] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth > 640,
+  );
   useEffect(() => {
     if (!meta.isDemo) return undefined;
     setDemoCollapsed(false);
@@ -323,12 +326,22 @@ export function ValidationScreen({ statement, onStart, onChooseAnother, onHome }
           </aside>
         </div>
 
-        <section className="check__checks" aria-labelledby="checks-title" tabIndex={0}>
+        <section className={`check__checks${checksExpanded ? ' is-expanded' : ''}`} aria-labelledby="checks-title" tabIndex={0}>
           <div className="check__section-head">
             <h2 id="checks-title">What we checked</h2>
-            <span className="mono-label">{validation.checks.length} checks</span>
+            <button
+              type="button"
+              className="check__toggle"
+              aria-expanded={checksExpanded}
+              aria-controls="check-list"
+              onClick={() => setChecksExpanded((open) => !open)}
+            >
+              <span className="mono-label">{validation.checks.length} checks</span>
+              <Icon name="chevron-down" size={16} />
+            </button>
+            <span className="mono-label check__count">{validation.checks.length} checks</span>
           </div>
-          <ul className="check-list">
+          <ul id="check-list" className="check-list">
             {validation.checks.map((check, index) => (
               <li key={check.id} className={`check-item check-item--${check.status}`}>
                 <span className="check-item__index" aria-hidden="true">
@@ -340,7 +353,7 @@ export function ValidationScreen({ statement, onStart, onChooseAnother, onHome }
                 <div className="check-item__body">
                   <p className="check-item__label">
                     {check.label}
-                    <span className="sr-only"> — {check.status === 'pass' ? 'passed' : check.status === 'warn' ? 'warning' : 'note'}</span>
+                    <span className="sr-only">, {check.status === 'pass' ? 'passed' : check.status === 'warn' ? 'warning' : 'note'}</span>
                   </p>
                   <p className="check-item__detail">{check.detail}</p>
                 </div>

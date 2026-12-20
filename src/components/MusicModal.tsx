@@ -10,8 +10,9 @@ interface MusicModalProps {
 }
 
 /**
- * Native theme-music picker. Five 30-second previews stream from the official
- * preview CDN only after a track is chosen — no YouTube iframe, no autoplay.
+ * Native theme-music picker. Deezer results appear as the listener types, and
+ * 30-second previews stream only after a track is chosen. No YouTube iframe,
+ * no autoplay.
  */
 export function MusicModal({ music, onClose }: MusicModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -67,7 +68,7 @@ export function MusicModal({ music, onClose }: MusicModalProps) {
             <h2 className="music-modal__title" id="music-title">
               Pick your theme music
             </h2>
-            <p className="music-modal__artist">Choose a track to set the mood. It plays on repeat while you flip through, and comes with your recap video.</p>
+            <p className="music-modal__artist">Search for a song or artist. It plays on repeat while you flip through, and comes with your recap video.</p>
           </div>
           <button
             type="button"
@@ -96,7 +97,7 @@ export function MusicModal({ music, onClose }: MusicModalProps) {
           {music.track ? (
             <p className="music-modal__selected" role="status" aria-live="polite">
               <span className="music-modal__dot" aria-hidden="true" />
-              {music.playing ? 'Now playing' : 'Selected'}: <strong>{music.track.title}</strong> — {music.track.artist}
+              {music.playing ? 'Now playing' : 'Selected'}: <strong>{music.track.title}</strong> by {music.track.artist}
             </p>
           ) : (
             <p className="music-modal__helper">

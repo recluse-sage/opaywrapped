@@ -4484,7 +4484,7 @@
     margin: 0 -16px;
     padding: 3px 16px 8px;
     overflow-x: auto;
-    overscroll-behavior: contain;
+    overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
     scroll-padding-inline: 16px;
     border-top: 0;
@@ -4624,7 +4624,7 @@
     margin: 0 -16px;
     padding: 2px 16px 8px;
     overflow-x: auto;
-    overscroll-behavior: contain;
+    overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
     scroll-padding-inline: 16px;
     scrollbar-width: none;
@@ -5107,7 +5107,7 @@
     margin: 0 -16px;
     padding: 5px 16px 10px 18px;
     overflow-x: auto;
-    overscroll-behavior: contain;
+    overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
     scroll-padding-inline: 18px;
     scrollbar-width: none;
@@ -6101,3 +6101,117 @@
   }
 }
 
+
+/* Mobile fixes: observations stack as full cards (no sideways scroller),
+   and the finale note arrow points directly at the video button. */
+
+.finale__hint-mobile-arrow {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .observations .split-head {
+    margin-bottom: clamp(6px, 1.2cqh, 10px);
+  }
+
+  .observations .split-head .chapter__title {
+    max-width: 21ch;
+    font-size: clamp(1.45rem, min(5.1cqh, 7.8vw), 2.05rem);
+  }
+
+  .observations__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 7px;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    scroll-snap-type: none;
+    overscroll-behavior: auto;
+  }
+
+  .obs-slip,
+  .obs-slip:nth-child(n) {
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    flex: none;
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: start;
+    margin: 0;
+    padding: 9px 11px 8px;
+    transform: none;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+
+  .obs-slip:nth-child(even) {
+    transform: none;
+  }
+
+  .obs-slip__top {
+    grid-row: 1 / span 3;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+  }
+
+  .obs-slip__top .icon {
+    width: 17px;
+    height: 17px;
+  }
+
+  .obs-slip__num {
+    font-size: 0.48rem;
+  }
+
+  .obs-slip h3 {
+    margin: 0 0 2px;
+    font-size: clamp(0.94rem, 2.95cqh, 1.14rem);
+    line-height: 1.06;
+  }
+
+  .obs-slip p {
+    margin: 0;
+    font-size: clamp(0.68rem, 2.05cqh, 0.8rem);
+    line-height: 1.34;
+  }
+
+  .obs-slip__stat {
+    grid-column: 2;
+    margin-top: 4px;
+    padding-top: 4px;
+    font-size: clamp(0.42rem, 1.2cqh, 0.5rem);
+  }
+
+  .finale__hint {
+    left: auto;
+    right: 0;
+    top: calc(100% + 3px);
+    bottom: auto;
+    translate: 0 0;
+    flex-direction: row-reverse;
+    gap: 3px;
+    align-items: center;
+  }
+
+  .finale__hint-arrow {
+    display: none;
+  }
+
+  .finale__hint-mobile-arrow {
+    display: block;
+    flex: none;
+    width: 14px;
+    height: 14px;
+    color: var(--mint-300);
+    transform: rotate(-90deg);
+  }
+
+  .finale__hint-label {
+    font-size: clamp(0.56rem, 1.58cqh, 0.66rem);
+  }
+}

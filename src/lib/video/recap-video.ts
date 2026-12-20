@@ -161,13 +161,13 @@ interface CodecPlan {
 /* Timeline + visual constants                                                */
 /* -------------------------------------------------------------------------- */
 
-const FPS = 24;
+const FPS = 30;
 const INTRO_MS = 2400;
 const OUTRO_MS = 3400;
 const TARGET_MS = 29000;
 const TRANSITION_MS = 560;
 const EXIT_TRANSITION_MS = 420;
-const AUDIO_BITRATE = 96_000;
+const AUDIO_BITRATE = 128_000;
 
 const SCENE_LOOKS: Record<SlideId, SceneLook> = {
   cover: { bg: C.indigo950, fg: C.onDark, muted: C.onDarkMuted, accent: C.mint, onDark: true },
@@ -1104,8 +1104,8 @@ async function buildPreparedVideo(input: PrepareRecapVideoInput): Promise<Prepar
       portraitScenes.push(scene);
     } else {
       const cardCanvas = document.createElement('canvas');
-      cardCanvas.width = 540;
-      cardCanvas.height = 960;
+      cardCanvas.width = 720;
+      cardCanvas.height = 1280;
       const cctx = cardCanvas.getContext('2d');
       if (!cctx) throw new Error('Canvas is not available in this browser.');
       cctx.imageSmoothingEnabled = true;
@@ -1246,7 +1246,7 @@ async function supportsAudioCodec(codec: string): Promise<boolean> {
 
 async function pickPlan(format: VideoFormatId): Promise<CodecPlan> {
   const { width, height } = VIDEO_FORMATS[format];
-  const videoBitrate = format === 'portrait' ? 1_800_000 : 2_200_000;
+  const videoBitrate = format === 'portrait' ? 4_000_000 : 4_600_000;
 
   if (typeof VideoEncoder !== 'undefined' && typeof AudioEncoder !== 'undefined') {
     /* Modern Chrome/Safari: H.264 MP4 at full 720p, hardware-accelerated where available. */
@@ -1270,12 +1270,11 @@ async function pickPlan(format: VideoFormatId): Promise<CodecPlan> {
         fps: FPS,
       };
     }
-    /* Software fallback (e.g. Chromium without H.264): smaller frame, 15 fps, VP9/WebM. */
-    const fallbackW = Math.round((width * 0.75) / 2) * 2;
-    const fallbackH = Math.round((height * 0.75) / 2) * 2;
-    const fallbackBitrate = Math.round(videoBitrate * 0.68);
+    /* Software fallback (e.g. Chromium without H.264): full HD framing (720p)
+       at 30 fps, VP9/WebM, with a strong bitrate so the art stays crisp. */
+    const fallbackBitrate = Math.round(videoBitrate * 0.86);
     if (await supportsAudioCodec('opus')) {
-      if (await supportsVideoCodec('vp09.00.10.08', fallbackW, fallbackH, fallbackBitrate)) {
+      if (await supportsVideoCodec('vp09.00.10.08', width, height, fallbackBitrate)) {
         return {
           container: 'webm',
           videoCodec: 'vp9',
@@ -1283,12 +1282,12 @@ async function pickPlan(format: VideoFormatId): Promise<CodecPlan> {
           extension: 'webm',
           mime: 'video/webm',
           videoBitrate: fallbackBitrate,
-          width: fallbackW,
-          height: fallbackH,
-          fps: 15,
+          width,
+          height,
+          fps: FPS,
         };
       }
-      if (await supportsVideoCodec('vp8', fallbackW, fallbackH, fallbackBitrate)) {
+      if (await supportsVideoCodec('vp8', width, height, fallbackBitrate)) {
         return {
           container: 'webm',
           videoCodec: 'vp8',
@@ -1296,9 +1295,9 @@ async function pickPlan(format: VideoFormatId): Promise<CodecPlan> {
           extension: 'webm',
           mime: 'video/webm',
           videoBitrate: fallbackBitrate,
-          width: fallbackW,
-          height: fallbackH,
-          fps: 15,
+          width,
+          height,
+          fps: FPS,
         };
       }
     }
@@ -1436,7 +1435,7 @@ async function recordRecapVideoRealtime(input: RecordRecapVideoInput, track: Mus
   const stream = new MediaStream([...captured.getVideoTracks(), ...destination.stream.getAudioTracks()]);
   const recorder = new MediaRecorder(stream, {
     mimeType: mime,
-    videoBitsPerSecond: format === 'portrait' ? 1_800_000 : 2_200_000,
+    videoBitsPerSecond: format === 'portrait' ? 4_000_000 : 4_600_000,
     audioBitsPerSecond: 128_000,
   });
   const chunks: Blob[] = [];
@@ -1492,7 +1491,7 @@ async function recordRecapVideoRealtime(input: RecordRecapVideoInput, track: Mus
             label:
               elapsed >= prepared.totalMs
                 ? 'Finishing the file…'
-                : `${Math.max(0, Math.ceil((prepared.totalMs - elapsed) / 1000))}s left — recording in real time`,
+                : `${Math.max(0, Math.ceil((prepared.totalMs - elapsed) / 1000))}s left, recording in real time`,
           });
         }
         if (elapsed >= prepared.totalMs) {
@@ -1612,11 +1611,11 @@ export async function recordRecapVideo(input: RecordRecapVideoInput): Promise<Re
     codec: plan.audioCodec,
     quality: new Quality({ bitrate: AUDIO_BITRATE }),
   });
-  output.addAudioTrack(audioSource, { name: `${track.title} — ${track.artist}` });
+  output.addAudioTrack(audioSource, { name: `${track.title} by ${track.artist}` });
   output.setMetadataTags({
-    title: `OPay Wrapped by Selim Abdulsalam — ${statement.period.label}`,
+    title: `OPay Wrapped by Selim Abdulsalam: ${statement.period.label}`,
     artist: 'OPay Wrapped by Selim Abdulsalam',
-    comment: `Theme: ${track.title} — ${track.artist}`,
+    comment: `Theme: ${track.title} by ${track.artist}`,
   });
 
   /* Variable-duration timeline: dense frames through animated intros, slide-ins and

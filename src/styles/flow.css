@@ -1711,7 +1711,7 @@
   }
 
   .check-item__detail::before {
-    content: ' —\00a0';
+    content: ' ·\00a0';
     color: rgba(246, 242, 231, 0.42);
   }
 
@@ -1923,5 +1923,407 @@
 
   .check-list {
     overflow: visible;
+  }
+}
+
+/* Mobile flow polish: compact loader, compact statement check with collapsed
+   checks by default, no pointless footer or repeated privacy line. */
+
+.check__toggle {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  /* Loader */
+  .flow--processing {
+    overflow: hidden;
+  }
+
+  .flow--processing .flow__bar {
+    height: 46px;
+    padding: 0 14px;
+  }
+
+  .flow--processing .flow__bar .brand-lockup__credit,
+  .flow--processing .flow__bar .brand-lockup__slash {
+    display: none;
+  }
+
+  .flow--processing .flow__bar .brand-lockup__logo {
+    height: 20px;
+  }
+
+  .flow--processing .flow__bar .brand-lockup__name {
+    font-size: 0.96rem;
+  }
+
+  .flow__secure {
+    font-size: 0.5rem;
+    letter-spacing: 0.07em;
+  }
+
+  .processing {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    max-width: 520px;
+    padding: 10px 16px 14px;
+    margin: 0 auto;
+  }
+
+  .processing__art {
+    position: relative;
+    width: 100%;
+    max-width: 300px;
+    height: 116px;
+    min-height: 0;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .processing__ring {
+    position: absolute;
+    width: 92px;
+    border-width: 13px;
+  }
+
+  .processing__card {
+    position: relative;
+    width: 142px;
+    max-width: none;
+    margin: 0;
+    animation: none;
+  }
+
+  .processing__ticker {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    translate: -50% 0;
+    padding: 4px 7px;
+    gap: 5px;
+    font-size: 0.4rem;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    transform: rotate(-1.5deg);
+  }
+
+  .processing__ticker .asterisk {
+    width: 11px;
+    height: 11px;
+  }
+
+  .processing__panel {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .processing__panel > .kicker {
+    margin-bottom: 4px;
+    font-size: 0.52rem;
+    letter-spacing: 0.1em;
+  }
+
+  .processing__title {
+    max-width: none;
+    margin-bottom: 6px;
+    font-size: clamp(1.6rem, 7vw, 2rem);
+    line-height: 0.95;
+  }
+
+  .processing__file {
+    align-self: flex-start;
+    max-width: 100%;
+    margin-bottom: 10px;
+    padding: 5px 8px;
+    gap: 6px;
+    font-size: 0.6rem;
+  }
+
+  .processing__file span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .processing__meter {
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 9px;
+  }
+
+  .processing__percent {
+    min-width: 68px;
+    font-size: 2.15rem;
+    line-height: 0.9;
+  }
+
+  .processing__meter progress {
+    height: 8px;
+    margin-bottom: 0;
+  }
+
+  .processing__stage {
+    margin-bottom: 10px;
+  }
+
+  .processing__stage .mono-label {
+    margin-bottom: 2px;
+    font-size: 0.5rem;
+  }
+
+  .processing__stage strong {
+    margin-bottom: 1px;
+    font-size: 1.08rem;
+  }
+
+  .processing__stage span {
+    font-size: 0.76rem;
+    line-height: 1.38;
+  }
+
+  .processing__list {
+    display: none;
+  }
+
+  .processing__foot {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    max-width: none;
+    margin-top: 2px;
+    padding-top: 8px;
+  }
+
+  .processing__foot p {
+    gap: 6px;
+    max-width: 31ch;
+    font-size: 0.66rem;
+    line-height: 1.35;
+  }
+
+  .processing__foot .icon {
+    width: 13px;
+    height: 13px;
+    margin-top: 1px;
+  }
+
+  .processing__foot .text-link {
+    flex: none;
+    font-size: 0.76rem;
+  }
+
+  /* Statement check */
+  .flow--check .flow__footer--light {
+    display: none;
+  }
+
+  .check__privacy {
+    display: none;
+  }
+
+  .check {
+    padding: 6px 12px 10px;
+    gap: 7px;
+  }
+
+  .check__top {
+    gap: 7px;
+  }
+
+  .check__copy h1 {
+    margin-bottom: 4px;
+    font-size: clamp(1.8rem, min(8.8vw, 4.4vh), 2.2rem);
+  }
+
+  .check__lead {
+    font-size: clamp(0.74rem, min(3vw, 1.55vh), 0.82rem);
+    line-height: 1.4;
+  }
+
+  .check__demo {
+    margin-top: 5px;
+  }
+
+  .check-slip {
+    padding: 6px 10px 5px;
+  }
+
+  .check-slip__foot {
+    display: none;
+  }
+
+  .check__checks {
+    padding: 6px 8px 6px;
+  }
+
+  .check__section-head {
+    min-height: 28px;
+    padding: 0 2px 4px;
+    margin-bottom: 0;
+    border-bottom: 0;
+    align-items: center;
+  }
+
+  .check__count {
+    display: none;
+  }
+
+  .check__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 30px;
+    padding: 2px 0 2px 8px;
+    border: 0;
+    background: transparent;
+    color: var(--gold-400);
+    cursor: pointer;
+  }
+
+  .check__toggle .mono-label {
+    color: inherit;
+    font-size: 0.5rem;
+  }
+
+  .check__toggle .icon {
+    width: 15px;
+    height: 15px;
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+
+  .check__toggle[aria-expanded='true'] .icon {
+    transform: rotate(180deg);
+  }
+
+  .check-list.is-collapsed {
+    display: none;
+  }
+
+  .check-list {
+    overflow: visible;
+  }
+
+  .check-item {
+    padding: 4px 2px;
+  }
+
+  .check__actions {
+    padding-top: 4px;
+    border-top: 0;
+  }
+
+  .flow--check .check__actions .btn--large {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 640px) and (max-height: 735px) {
+  .flow--check {
+    height: auto;
+    min-height: 100dvh;
+    overflow-y: auto;
+  }
+}
+
+/* Keep collapsed checks compact instead of flex-growing an empty panel. */
+@media (max-width: 640px) {
+  .check__checks.is-collapsed {
+    flex: 0 0 auto;
+  }
+
+  .check {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .check__actions {
+    margin-top: auto;
+    padding-top: 10px;
+  }
+
+  .processing__ticker {
+    max-width: calc(100vw - 32px);
+    overflow: hidden;
+    font-size: 0.37rem;
+    letter-spacing: 0.05em;
+  }
+}
+
+/* Mobile statement check: all check labels stay visible in a compact list;
+   supporting details expand on demand, and space is distributed evenly. */
+@media (max-width: 640px) {
+  .check__checks.is-collapsed {
+    flex: 0 1 auto;
+  }
+
+  .check {
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .check__checks {
+    flex: 0 1 auto;
+  }
+
+  .check-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+  }
+
+  .check-item {
+    align-items: start;
+    padding: 5px 2px;
+  }
+
+  .check-item__detail {
+    display: none;
+  }
+
+  .check__checks.is-expanded .check-item__detail {
+    display: inline;
+  }
+
+  .check__toggle .icon {
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+
+  .check__toggle[aria-expanded='true'] .icon {
+    transform: rotate(180deg);
+  }
+
+  .check-item__body {
+    font-size: clamp(0.68rem, 1.65vh, 0.76rem);
+    line-height: 1.34;
+  }
+
+  .check-item__label {
+    font-weight: 560;
+  }
+
+  .check__actions {
+    margin-top: 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--line-dark-soft);
+  }
+}
+
+/* Expanded check details stay inside the compact mobile panel. */
+@media (max-width: 640px) {
+  .check__checks.is-expanded {
+    max-height: 44dvh;
+  }
+
+  .check__checks.is-expanded .check-list {
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }

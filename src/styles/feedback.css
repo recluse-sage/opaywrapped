@@ -5,8 +5,8 @@
   right: 18px;
   bottom: 92px;
   z-index: 60;
-  width: min(310px, calc(100vw - 24px));
-  padding: 12px 13px 11px;
+  width: min(292px, calc(100vw - 24px));
+  padding: 10px 11px 9px;
   border: 1.5px solid var(--ink);
   border-radius: var(--radius-xs);
   background: var(--paper-bright);
@@ -244,9 +244,9 @@
 @media (max-width: 720px) {
   .post-share {
     right: 12px;
-    /* Clear the Share Studio action dock, including its status line and safe area. */
-    bottom: calc(158px + env(safe-area-inset-bottom));
-    width: min(310px, calc(100vw - 24px));
+    /* Clear the compact Share Studio action dock including status and safe area. */
+    bottom: calc(142px + env(safe-area-inset-bottom));
+    width: min(292px, calc(100vw - 24px));
   }
 }
 

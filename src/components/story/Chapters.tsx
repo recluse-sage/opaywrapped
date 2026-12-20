@@ -637,7 +637,7 @@ export function ObservationsChapter({ analysis }: ChapterProps) {
           </p>
         </div>
 
-        <div className="observations__grid" data-no-swipe>
+        <div className="observations__grid">
           {analysis.observations.map((observation, index) => (
             <article key={observation.id} className={`obs-slip obs-slip--${observation.tone}`}>
               <div className="obs-slip__top">
@@ -717,6 +717,7 @@ export function FinaleChapter({ statement, analysis, onShare, onOpenSummary, onO
                   />
                   <path className="finale__hint-head" d="M-20 43 L-14 52 M-20 43 L-9 42.4" />
                 </svg>
+                <Icon name="arrow-up-right" size={15} className="finale__hint-mobile-arrow" />
                 <span className="finale__hint-label">save it as a video</span>
               </span>
             </div>
@@ -749,11 +750,11 @@ export function FinaleChapter({ statement, analysis, onShare, onOpenSummary, onO
               </div>
               <div>
                 <dt>Biggest month</dt>
-                <dd>{peak ? peak.fullLabel : '—'}</dd>
+                <dd>{peak ? peak.fullLabel : '–'}</dd>
               </div>
               <div>
                 <dt>{analysis.recipientsDirection === 'in' ? 'Top sender' : 'Top recipient'}</dt>
-                <dd>{top ? top.name : '—'}</dd>
+                <dd>{top ? top.name : '–'}</dd>
               </div>
               <div>
                 <dt>Money personality</dt>

@@ -258,6 +258,13 @@ export function StoryScreen({
     };
   }, [statement, analysis]);
 
+  /* Warm share-card fonts and renders immediately so the first preview appears at once. */
+  useEffect(() => {
+    void import('../../lib/share/cards')
+      .then((cards) => cards.warmShareRenderAssets())
+      .catch(() => undefined);
+  }, []);
+
   /* Decode the selected theme preview for the video timeline in advance too. */
   const musicTrack = music.track;
   useEffect(() => {
@@ -467,7 +474,7 @@ export function StoryScreen({
   return (
     <div className="story" role="region" aria-label="OPay Wrapped story" data-theme={theme}>
       <h1 className="sr-only">
-        OPay Wrapped by Selim Abdulsalam{personName ? ` for ${personName}` : ''} — {statement.period.label}
+        OPay Wrapped by Selim Abdulsalam{personName ? ` for ${personName}` : ''} · {statement.period.label}
       </h1>
 
       <header className="story-header">
@@ -490,7 +497,7 @@ export function StoryScreen({
             className={`story-icon-btn story-icon-btn--music${music.track ? ' has-track' : ' needs-track'}`}
             onClick={() => setMusicOpen(true)}
             aria-label={music.track ? `Theme music: ${music.track.title} by ${music.track.artist}. Change track` : 'Choose your theme music'}
-            title={music.track ? `Theme music: ${music.track.title} — ${music.track.artist}` : 'Choose your theme music'}
+            title={music.track ? `Theme music: ${music.track.title} by ${music.track.artist}` : 'Choose your theme music'}
             aria-haspopup="dialog"
           >
             <Icon name="music" size={18} />

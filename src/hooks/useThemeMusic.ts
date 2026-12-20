@@ -78,7 +78,7 @@ export function useThemeMusic(suspended = false): ThemeMusicController {
       if (isCurrent && loadedIdRef.current === id && audio.getAttribute('src')) {
         setError(null);
         void audio.play().catch(() => {
-          setError('Your browser paused the preview — tap the track again to play it.');
+          setError('Your browser paused the preview. Tap the track again to play it.');
           setPlaying(false);
         });
         return;
@@ -111,7 +111,7 @@ export function useThemeMusic(suspended = false): ThemeMusicController {
           }
         } catch {
           if (requestRef.current === request) {
-            setError('Couldn’t load that preview — check your connection and try again.');
+            setError('Couldn’t load that preview. Check your connection and try again.');
             setPlaying(false);
           }
         } finally {

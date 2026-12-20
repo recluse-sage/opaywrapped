@@ -1,7 +1,6 @@
-import { useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
-import { MUSIC_TRACKS, searchDeezerTracks, type MusicTrack } from '../lib/music';
+import { searchDeezerTracks, type MusicTrack } from '../lib/music';
 import type { ThemeMusicController } from '../hooks/useThemeMusic';
 
 interface MusicPickerProps {
@@ -10,8 +9,6 @@ interface MusicPickerProps {
   compact?: boolean;
   label?: string;
 }
-
-const CURATED_IDS = new Set(MUSIC_TRACKS.map((track) => track.id));
 
 interface TrackRowProps {
   track: MusicTrack;
@@ -61,9 +58,8 @@ function TrackRow({ track, indexLabel, music, disabled }: TrackRowProps) {
 
 /**
  * Soundtrack picker shared by the story's music modal and the recap video
- * panel. Five curated tracks are always one tap away, and the search box can
- * pull any track from Deezer's catalogue. Each plays its official 30-second
- * native preview when picked.
+ * panel. Typing searches Deezer and updates matching tracks live; there is no
+ * bundled starter list. Each track plays its official 30-second preview.
  */
 export function MusicPicker({ music, disabled = false, compact = false, label = 'Theme music' }: MusicPickerProps) {
   const [query, setQuery] = useState('');
@@ -72,36 +68,49 @@ export function MusicPicker({ music, disabled = false, compact = false, label = 
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const searchSeqRef = useRef(0);
-
-  const extraSelected = music.track && !CURATED_IDS.has(music.track.id) ? music.track : null;
+  const resultsRef = useRef<HTMLDivElement>(null);
   const trimmed = query.trim();
-  const canSubmit = !disabled && !searching && trimmed.length >= 2;
 
-  const runSearch = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (disabled || searching) return;
-    if (trimmed.length < 2) {
-      setSearchError('Type at least two characters to search Deezer.');
-      return;
-    }
+  /* Predictive Deezer results: debounce while typing, ignore stale responses. */
+  useEffect(() => {
     const seq = searchSeqRef.current + 1;
     searchSeqRef.current = seq;
-    setSearching(true);
     setSearchError(null);
-    setSearchedTerm(trimmed);
-    setResults(null);
-    try {
-      const found = await searchDeezerTracks(trimmed);
-      if (searchSeqRef.current !== seq) return;
-      setResults(found);
-    } catch {
-      if (searchSeqRef.current !== seq) return;
-      setSearchError('Couldn’t search Deezer — check your connection and try again.');
-      setSearchedTerm('');
-    } finally {
-      if (searchSeqRef.current === seq) setSearching(false);
+    if (disabled) {
+      setSearching(false);
+      return undefined;
     }
-  };
+    if (trimmed.length < 2) {
+      setSearching(false);
+      setResults(null);
+      setSearchedTerm('');
+      return undefined;
+    }
+    setSearching(true);
+    setSearchedTerm(trimmed);
+    const timer = window.setTimeout(() => {
+      void searchDeezerTracks(trimmed)
+        .then((found) => {
+          if (searchSeqRef.current !== seq) return;
+          setResults(found);
+        })
+        .catch(() => {
+          if (searchSeqRef.current !== seq) return;
+          setSearchError('Could not search Deezer. Check your connection and try again.');
+          setResults(null);
+          setSearchedTerm('');
+        })
+        .finally(() => {
+          if (searchSeqRef.current === seq) setSearching(false);
+        });
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [query, trimmed, disabled]);
+
+  useEffect(() => {
+    if (!results || results.length === 0) return;
+    resultsRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [results]);
 
   const clearSearch = () => {
     searchSeqRef.current += 1;
@@ -112,9 +121,11 @@ export function MusicPicker({ music, disabled = false, compact = false, label = 
     setSearching(false);
   };
 
+  const showResults = results !== null || searching;
+
   return (
     <div className={`music-picker${compact ? ' music-picker--compact' : ''}`}>
-      <form className="music-search" role="search" onSubmit={(event) => void runSearch(event)}>
+      <div className="music-search" role="search">
         <label className="music-search__box">
           <Icon name="search" size={16} />
           <span className="sr-only">Search Deezer for a song or artist</span>
@@ -126,15 +137,25 @@ export function MusicPicker({ music, disabled = false, compact = false, label = 
             maxLength={80}
             autoComplete="off"
             spellCheck={false}
-            placeholder="Search Deezer for a song or artist"
+            placeholder="Search a song or artist"
             aria-label="Search Deezer for a song or artist"
+            aria-controls="music-search-results"
             onChange={(event) => setQuery(event.target.value)}
           />
+          {query ? (
+            <button
+              type="button"
+              className="music-search__clear"
+              onClick={clearSearch}
+              disabled={disabled}
+              aria-label="Clear search"
+              title="Clear search"
+            >
+              <Icon name="close" size={14} />
+            </button>
+          ) : null}
         </label>
-        <button type="submit" className="music-search__submit" disabled={!canSubmit}>
-          {searching ? 'Searching…' : 'Search'}
-        </button>
-      </form>
+      </div>
 
       {searchError ? (
         <p className="music-picker__note music-picker__note--error" role="alert">
@@ -142,28 +163,19 @@ export function MusicPicker({ music, disabled = false, compact = false, label = 
         </p>
       ) : null}
 
-      <div className="music-picker__list" role="radiogroup" aria-label={label}>
-        {extraSelected ? (
-          <TrackRow track={extraSelected} indexLabel="★" music={music} disabled={disabled} />
-        ) : null}
-        {MUSIC_TRACKS.map((track, index) => (
-          <TrackRow
-            key={track.id}
-            track={track}
-            indexLabel={String(index + 1).padStart(2, '0')}
-            music={music}
-            disabled={disabled}
-          />
-        ))}
-      </div>
+      {music.track ? (
+        <div className="music-picker__selected" aria-label="Selected track">
+          <span className="mono-label">Selected</span>
+          <div className="music-picker__list" role="radiogroup" aria-label={label}>
+            <TrackRow track={music.track} indexLabel="★" music={music} disabled={disabled} />
+          </div>
+        </div>
+      ) : null}
 
-      {results !== null || searching ? (
-        <div className="music-results" aria-label={`Deezer search results for ${searchedTerm}`}>
+      {showResults ? (
+        <div ref={resultsRef} className="music-results" id="music-search-results" aria-live="polite" aria-label={`Deezer search results for ${searchedTerm}`}>
           <div className="music-results__head">
-            <span>{searching ? `Searching “${searchedTerm}”…` : `Deezer results for “${searchedTerm}”`}</span>
-            <button type="button" className="music-results__clear" onClick={clearSearch} disabled={disabled}>
-              Clear
-            </button>
+            <span>{searching ? `Finding matches for “${trimmed}”…` : `Suggestions for “${searchedTerm}”`}</span>
           </div>
           {results && results.length > 0 ? (
             <div className="music-picker__list" role="radiogroup" aria-label={`Deezer results for ${searchedTerm}`}>
@@ -177,10 +189,14 @@ export function MusicPicker({ music, disabled = false, compact = false, label = 
                 />
               ))}
             </div>
-          ) : !searching ? (
+          ) : !searching && results ? (
             <p className="music-picker__note">No tracks with a preview found. Try another spelling or artist.</p>
           ) : null}
         </div>
+      ) : null}
+
+      {!music.track && !showResults ? (
+        <p className="music-picker__note">Search for a song or artist to add theme music.</p>
       ) : null}
     </div>
   );

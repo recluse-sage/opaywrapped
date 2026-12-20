@@ -2,10 +2,10 @@
  * Native theme music for the Wrapped and the recap video.
  *
  * Previews are Deezer's official 30-second MP3 previews, fetched on demand via
- * JSONP (Deezer's JSON API has no CORS headers for browsers). Five tracks are
- * curated, and the picker can search the full Deezer catalogue. No audio is
- * bundled in the repo and nothing is requested until a listener picks or
- * searches for a track.
+ * JSONP (Deezer's JSON API has no CORS headers for browsers). The picker
+ * searches the Deezer catalogue directly as the listener types. No audio is
+ * bundled in the repo and nothing is requested until a listener searches for
+ * or picks a track.
  */
 
 export type TrackId = string;
@@ -17,17 +17,12 @@ export interface MusicTrack {
   deezerId: number;
 }
 
-/** The five curated starter tracks. */
-export const MUSIC_TRACKS: MusicTrack[] = [
-  { id: 'calm-down', title: 'Calm Down', artist: 'Rema', deezerId: 1645416342 },
-  { id: 'rush', title: 'Rush', artist: 'Ayra Starr', deezerId: 1881003417 },
-  { id: 'last-last', title: 'Last Last', artist: 'Burna Boy', deezerId: 1748620127 },
-  { id: 'lonely-at-the-top', title: 'Lonely At The Top', artist: 'Asake', deezerId: 2324457305 },
-  { id: 'essence', title: 'Essence', artist: 'WizKid feat. Tems', deezerId: 1102672222 },
-];
+/** No starter tracks: music only appears from the listener's Deezer search. */
+export const MUSIC_TRACKS: MusicTrack[] = [];
 
-const TRACK_BY_ID = new Map(MUSIC_TRACKS.map((track) => [track.id, track]));
-const TRACK_BY_DEEZER_ID = new Map(MUSIC_TRACKS.map((track) => [track.deezerId, track]));
+/* Tracks that used to be bundled starters are ignored if left in old storage. */
+const REMOVED_TRACK_IDS = new Set(['calm-down', 'rush', 'last-last', 'lonely-at-the-top', 'essence']);
+const REMOVED_DEEZER_IDS = new Set([1645416342, 1881003417, 1748620127, 2324457305, 1102672222]);
 
 export function isMusicTrack(value: unknown): value is MusicTrack {
   if (!value || typeof value !== 'object') return false;
@@ -45,17 +40,21 @@ export function isMusicTrack(value: unknown): value is MusicTrack {
   );
 }
 
-/** Keep curated ids when a search result matches one of the five starter tracks. */
+/** Kept as a no-op hook for persisted tracks. */
 export function normalizeTrack(track: MusicTrack): MusicTrack {
-  return TRACK_BY_DEEZER_ID.get(track.deezerId) ?? track;
+  return track;
 }
 
-export function isTrackId(value: unknown): value is TrackId {
-  return typeof value === 'string' && TRACK_BY_ID.has(value);
+export function isTrackId(_value: unknown): _value is TrackId {
+  return false;
 }
 
-export function getTrack(id: TrackId | null | undefined): MusicTrack | undefined {
-  return id ? TRACK_BY_ID.get(id) : undefined;
+export function getTrack(_id: TrackId | null | undefined): MusicTrack | undefined {
+  return undefined;
+}
+
+function isRemovedStarter(track: MusicTrack): boolean {
+  return REMOVED_TRACK_IDS.has(track.id) || REMOVED_DEEZER_IDS.has(track.deezerId);
 }
 
 const STORAGE_KEY = 'opay-wrapped:theme-music-track';
@@ -66,10 +65,10 @@ export function loadStoredTrack(): MusicTrack | null {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
-      if (isMusicTrack(parsed)) return normalizeTrack(parsed);
+      if (isMusicTrack(parsed) && !isRemovedStarter(parsed)) return normalizeTrack(parsed);
     }
-    const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (isTrackId(legacy)) return getTrack(legacy) ?? null;
+    /* Old starter ids from the legacy key are intentionally ignored. */
+    window.localStorage.removeItem(LEGACY_STORAGE_KEY);
     return null;
   } catch {
     return null;

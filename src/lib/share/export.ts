@@ -67,57 +67,57 @@ export async function downloadCanvas(canvas: HTMLCanvasElement, fileName: string
 /* -------------------------------------------------------------------------- */
 
 /**
- * Platform-neutral caption for a share card. Amounts and names are masked in line
- * with the current ShareOptions, and the credit always links to the creator.
+ * Natural, lowercase social caption for a share card. Names and amounts are
+ * masked in line with ShareOptions, and the site link is the only credit.
  */
 export function buildCaption(statement: Statement, analysis: Analysis, slide: SlideId, options: ShareOptions): string {
-  const period = statement.period.label;
+  const period = statement.period.label.toLowerCase();
   const demo = statement.meta.isDemo ? ' (sample demo)' : '';
-  const opener = `My ${period} OPay Wrapped${demo}:`;
-  const credit = `Made with ${BRAND.fullName} — unofficial. ${BRAND.creatorUrl}`;
+  const opener = `my ${period} wrapped${demo}:`;
+  const site = BRAND.siteUrl;
   let hook = '';
 
   if (slide === 'cover') {
-    hook = `${analysis.txCount} transactions, one very main-character year, and receipts for everything. Money went places — I have proof.`;
+    hook = `${analysis.txCount} transactions, one very main-character year, and receipts for everything. money went places and i have proof.`;
   } else if (slide === 'overview') {
-    hook = `Money came. Money left. A whole economy happened: ${formatNaira(analysis.totalIn)} in and ${formatNaira(analysis.totalOut)} out across ${analysis.txCount} transactions. ${netCaption(analysis)}`;
+    hook = `money came, money left. ${formatNaira(analysis.totalIn)} in and ${formatNaira(analysis.totalOut)} out across ${analysis.txCount} transactions. ${netCaption(analysis)}`;
   } else if (slide === 'biggest' && analysis.biggest) {
     const amount = formatNaira(analysis.biggest.amount);
     hook =
       analysis.biggest.direction === 'in'
-        ? `One transaction stole the show: ${amount} landed in one go. The main character of my statement.`
-        : `One transaction wore a suit: ${amount} left in a single move. The main character of my statement.`;
+        ? `one transaction stole the show: ${amount} landed in one go. the main character of my statement.`
+        : `one transaction wore a suit: ${amount} left in a single move. the main character of my statement.`;
   } else if (slide === 'month' && analysis.peakMonth) {
-    hook = `${analysis.peakMonth.fullLabel} had me moving differently: ${formatNaira(analysis.peakMonth.outflow)} went out — ${formatPercent(analysis.peakMonthShare)} of my money out for the year. The graph never lies.`;
+    hook = `${analysis.peakMonth.fullLabel} had me moving differently: ${formatNaira(analysis.peakMonth.outflow)} went out, ${formatPercent(analysis.peakMonthShare)} of my spending for the year. the graph never lies.`;
   } else if (slide === 'recipients' && analysis.recipients[0]) {
     const top = analysis.recipients[0];
     const role = analysis.recipientsDirection === 'in' ? 'sender' : 'recipient';
-    hook = `${top.name} showed up ${top.count} times on my statement this year — my most frequent ${role}. At this point it’s a relationship with a transaction history.`;
+    hook = `${top.name} showed up ${top.count} times on my statement this year, my most frequent ${role}. at this point it is a relationship with a transaction history.`;
   } else if (slide === 'categories' && analysis.topCategory) {
     const top = analysis.topCategory;
     const second = analysis.categories[1];
-    hook = `${top.label} took ${formatPercent(top.share)} of my money out this year${second ? `, with ${second.label} close behind at ${formatPercent(second.share)}` : ''}. Follow the money.`;
+    hook = `${top.label} took ${formatPercent(top.share)} of my spending this year${second ? `, with ${second.label} close behind at ${formatPercent(second.share)}` : ''}. follow the money.`;
   } else if (slide === 'active-day' && analysis.activeDay) {
     const day = analysis.activeDay;
-    hook = `${day.label} was my busiest money day: ${day.count} transaction${day.count === 1 ? '' : 's'} and ${formatNaira(day.totalIn + day.totalOut)} moved. The calendar knows what I did.`;
+    hook = `${day.label} was my busiest money day: ${day.count} transaction${day.count === 1 ? '' : 's'} and ${formatNaira(day.totalIn + day.totalOut)} moved. the calendar knows what i did.`;
   } else if (slide === 'fees') {
     hook =
       analysis.fees.total === 0
-        ? 'Not a single naira in fees this year. A clean sheet and a rare sight.'
-        : `A moment of silence for fees: ${formatNaira(analysis.fees.total)} across ${analysis.fees.count} charge${analysis.fees.count === 1 ? '' : 's'} — ${formatPercent(analysis.fees.shareOfOut)} of my money out. Convenience had a price tag.`;
+        ? 'not a single naira in fees this year. a clean sheet and a rare sight.'
+        : `a moment of silence for fees: ${formatNaira(analysis.fees.total)} across ${analysis.fees.count} charge${analysis.fees.count === 1 ? '' : 's'}, ${formatPercent(analysis.fees.shareOfOut)} of my spending. convenience had a price tag.`;
   } else if (slide === 'personality') {
-    hook = `My money personality is ${analysis.persona.name}: ${analysis.persona.tagline} Eight types, one mirror — and it read me.`;
+    hook = `my statement read me as ${analysis.persona.name}: ${analysis.persona.tagline} eight types, one mirror, and it got me.`;
   } else if (slide === 'observations') {
     const first = analysis.observations[0];
     hook = first
-      ? `Things my statement noticed about me: ${first.title}. ${(first.body.split(/(?<=[.!?])\s/)[0] ?? first.body).trim()}`
-      : 'A few things the receipts noticed about me.';
+      ? `things my statement noticed: ${first.title}. ${(first.body.split(/(?<=[.!?])\s/)[0] ?? first.body).trim()}`
+      : 'a few things the receipts noticed about me.';
   } else if (slide === 'finale') {
-    hook = `That’s a wrap: ${analysis.txCount} transactions, money in, money out, and a money personality I can’t argue with (${analysis.persona.name}).`;
+    hook = `that is a wrap: ${analysis.txCount} transactions, money in, money out, and better receipts for all of it.`;
   }
 
-  const body = hook ? `${opener} ${hook}` : `${opener} ${SLIDE_TITLES[slide]} — a year in money, with receipts.`;
-  return maskCopy(`${body} ${credit}`, statement, analysis, options).replace(/\s+/g, ' ').trim();
+  const body = hook ? `${opener} ${hook}` : `${opener} ${SLIDE_TITLES[slide].toLowerCase()}, a year in money with receipts.`;
+  return maskCopy(`${body} ${site}`, statement, analysis, options).replace(/\s+/g, ' ').trim();
 }
 
 /* -------------------------------------------------------------------------- */
@@ -223,7 +223,7 @@ export async function buildRecapPdf({ statement, analysis, options, onProgress }
     compress: true,
   });
   doc.setProperties({
-    title: `${BRAND.fullName} — ${statement.period.label}`,
+    title: `${BRAND.fullName}: ${statement.period.label}`,
     subject: `Year-in-review recap for ${statement.period.label}${statement.meta.isDemo ? ' (sample demo statement)' : ''}`,
     author: BRAND.creatorName,
     creator: BRAND.fullName,

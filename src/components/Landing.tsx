@@ -322,7 +322,7 @@ export function Landing({ onFile, onDemo, uploadError, onDismissError, hasSessio
                     <p>
                       Open the OPay app and go to <strong>Me → Account Statement</strong> (on some versions,{' '}
                       <strong>Transaction History → Download</strong>). Pick a date range, choose PDF or Excel, confirm your email,
-                      and request it — it can take up to two hours to arrive.
+                      and request it. It can take up to two hours to arrive.
                     </p>
                   </div>
                 </li>

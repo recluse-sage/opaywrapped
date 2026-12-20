@@ -207,7 +207,7 @@ export function SummaryScreen({ statement, analysis, onBackToStory, onHome, onSh
             <dl className="glance-grid" id="sum-glance">
               <div>
                 <dt>Biggest single transaction</dt>
-                <dd>{biggest ? formatNaira(biggest.amount) : '—'}</dd>
+                <dd>{biggest ? formatNaira(biggest.amount) : '–'}</dd>
                 <span>
                   {biggest
                     ? `${biggest.counterparty} · ${formatISOShort(biggest.date)} · ${biggest.direction === 'in' ? 'money in' : 'money out'}`
@@ -216,7 +216,7 @@ export function SummaryScreen({ statement, analysis, onBackToStory, onHome, onSh
               </div>
               <div>
                 <dt>Highest spending month</dt>
-                <dd>{peak ? peak.fullLabel : '—'}</dd>
+                <dd>{peak ? peak.fullLabel : '–'}</dd>
                 <span>
                   {peak
                     ? `${formatNaira(peak.outflow)} out · ${formatPercent(analysis.peakMonthShare)} of money out`
@@ -232,7 +232,7 @@ export function SummaryScreen({ statement, analysis, onBackToStory, onHome, onSh
               </div>
               <div>
                 <dt>Most financially active day</dt>
-                <dd>{analysis.activeDay ? formatISODayMonth(analysis.activeDay.date) : '—'}</dd>
+                <dd>{analysis.activeDay ? formatISODayMonth(analysis.activeDay.date) : '–'}</dd>
                 <span>
                   {analysis.activeDay
                     ? `${analysis.activeDay.count} transactions · ${formatNaira(analysis.activeDay.totalIn + analysis.activeDay.totalOut)} moved`
@@ -241,7 +241,7 @@ export function SummaryScreen({ statement, analysis, onBackToStory, onHome, onSh
               </div>
               <div>
                 <dt>{incoming ? 'Most frequent sender' : 'Most frequent recipient'}</dt>
-                <dd>{top ? top.name : '—'}</dd>
+                <dd>{top ? top.name : '–'}</dd>
                 <span>{top ? `${top.count}× · ${formatNaira(top.total)} · ${top.categoryLabel}` : 'No counterparties found'}</span>
               </div>
               <div>
@@ -497,7 +497,7 @@ export function SummaryScreen({ statement, analysis, onBackToStory, onHome, onSh
                 <div className="summary-calendar__head">
                   <span className="mono-label">Calendar heatmap · {period.label}</span>
                   <span className="mono-label">
-                    Busiest day: {analysis.activeDay ? analysis.activeDay.label : '—'}
+                    Busiest day: {analysis.activeDay ? analysis.activeDay.label : '–'}
                   </span>
                 </div>
                 <Heatmap period={period} daily={analysis.habits.daily} busiestDate={analysis.activeDay?.date} theme="paper" compact />
@@ -505,7 +505,7 @@ export function SummaryScreen({ statement, analysis, onBackToStory, onHome, onSh
               <dl className="summary-stat-strip summary-stat-strip--five">
                 <div>
                   <dt>Most active day</dt>
-                  <dd>{analysis.activeDay ? formatISODayMonth(analysis.activeDay.date) : '—'}</dd>
+                  <dd>{analysis.activeDay ? formatISODayMonth(analysis.activeDay.date) : '–'}</dd>
                   <span>{analysis.activeDay ? `${analysis.activeDay.weekday} · ${analysis.activeDay.count} transactions` : ''}</span>
                 </div>
                 <div>
@@ -517,7 +517,7 @@ export function SummaryScreen({ statement, analysis, onBackToStory, onHome, onSh
                 </div>
                 <div>
                   <dt>Busiest hour</dt>
-                  <dd>{analysis.habits.busiestHour != null ? weekdayHourLabel(analysis.habits.busiestHour) : '—'}</dd>
+                  <dd>{analysis.habits.busiestHour != null ? weekdayHourLabel(analysis.habits.busiestHour) : '–'}</dd>
                   <span>{analysis.habits.timedCount > 0 ? `from ${analysis.habits.timedCount} timed rows` : 'no times in file'}</span>
                 </div>
                 <div>
@@ -529,7 +529,7 @@ export function SummaryScreen({ statement, analysis, onBackToStory, onHome, onSh
                 </div>
                 <div>
                   <dt>After-hours share</dt>
-                  <dd>{analysis.habits.timedCount > 0 ? formatPercent(analysis.habits.nightShare) : '—'}</dd>
+                  <dd>{analysis.habits.timedCount > 0 ? formatPercent(analysis.habits.nightShare) : '–'}</dd>
                   <span>of timed rows fell between 10 p.m. and 5 a.m.</span>
                 </div>
               </dl>

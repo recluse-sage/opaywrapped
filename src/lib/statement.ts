@@ -459,7 +459,7 @@ export function finalizeStatement(
         checks.push({
           id: `counts-${section.name}`,
           label: `${section.name}: transaction counts match the summary`,
-          detail: `Summary says ${section.creditCount ?? '—'} credits and ${section.debitCount ?? '—'} debits; we read ${creditCount} credits and ${debitCount} debits.`,
+          detail: `Summary says ${section.creditCount ?? '–'} credits and ${section.debitCount ?? '–'} debits; we read ${creditCount} credits and ${debitCount} debits.`,
           status: 'warn',
         });
       }

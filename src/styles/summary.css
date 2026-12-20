@@ -1,0 +1,1706 @@
+/* ==========================================================================
+   Full financial recap — a colour-blocked annual report
+   --------------------------------------------------------------------------
+   The page is laid out as full-bleed colour bands that alternate deep indigo
+   (cover, fees, personality, closing), a mint headline strip, butter, white
+   and cream paper spreads. Every colour is an edition token remapped on
+   .summary-page[data-theme] in themes.css, so the report recolours across
+   Midnight Ledger, Mint Condition, Gold Standard, Sunday Best and After
+   Hours. Bands set local --band-* tokens; shared components read them.
+   ========================================================================== */
+
+.summary-page {
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* Header ----------------------------------------------------------------- */
+
+/* The sticky control bar stays paper so it reads cleanly over every band below. */
+.summary-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--paper);
+  border-bottom: 1.5px solid var(--ink);
+  --focus-inner: var(--paper);
+}
+
+/* Filled buttons carry a print shadow, which would mask the shared focus ring; restore the ring
+   on keyboard focus so hero and closing calls to action stay clearly focusable. */
+.summary-page .btn:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+  box-shadow:
+    0 0 0 2px var(--focus-inner),
+    0 0 0 5px var(--ring);
+}
+
+.summary-header__inner {
+  width: min(100% - (var(--gutter) * 2), var(--shell));
+  margin: 0 auto;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.summary-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.summary-header__pdf-short {
+  display: none;
+}
+
+.summary-header__back {
+  font-size: 0.88rem;
+  min-height: 40px;
+  white-space: nowrap;
+}
+
+/* The edition mark sits on paper here (not on the indigo story header), so use ink indigo. */
+.summary-header .brand-lockup__edition {
+  color: var(--indigo-900);
+}
+
+.summary {
+  padding: 0;
+}
+
+/* Colour bands ----------------------------------------------------------- */
+
+.summary-band {
+  /* Light-band defaults: brand indigo for data, dark chips with mint numerals. Modifiers swap
+     the stock underneath and the tokens follow. */
+  --band-bg: var(--paper);
+  --band-ink: var(--ink);
+  --band-soft: var(--ink-soft);
+  --band-muted: var(--muted);
+  --band-value: var(--indigo-900);
+  --band-rule: var(--border);
+  --band-rule-strong: var(--border-strong);
+  --band-chip-bg: var(--indigo-950);
+  --band-chip-fg: var(--mint-300);
+  --band-focus: var(--paper);
+
+  position: relative;
+  isolation: isolate;
+  padding-block: clamp(40px, 4.6vw, 70px);
+  margin-bottom: 0;
+  color: var(--band-ink);
+  --focus-inner: var(--band-focus);
+}
+
+/* One flat colour field per band, bleeding edge to edge behind the shell-aligned content. */
+.summary-band::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  background: var(--band-bg);
+  pointer-events: none;
+}
+
+.summary-band--paper {
+  --band-bg: var(--paper);
+  --band-focus: var(--paper);
+}
+
+.summary-band--sheet {
+  --band-bg: var(--paper-bright);
+  --band-focus: var(--paper-bright);
+}
+
+.summary-band--gold {
+  --band-bg: var(--gold-100);
+  --band-focus: var(--gold-100);
+  --band-rule: var(--border-strong);
+  --band-rule: color-mix(in srgb, var(--ink) 15%, transparent);
+  --band-rule-strong: var(--border-strong);
+  --band-rule-strong: color-mix(in srgb, var(--ink) 28%, transparent);
+}
+
+.summary-band--mint {
+  --band-bg: var(--mint-100);
+  --band-focus: var(--mint-100);
+  --band-rule: var(--border-strong);
+  --band-rule: color-mix(in srgb, var(--ink) 14%, transparent);
+  --band-rule-strong: var(--border-strong);
+  --band-rule-strong: color-mix(in srgb, var(--ink) 27%, transparent);
+}
+
+/* After-hours fields: deep indigo stock, on-dark type, bright mint and gold marks. */
+.summary-band--night {
+  --band-bg: var(--indigo-950);
+  --band-ink: var(--on-dark);
+  --band-soft: var(--on-dark-muted);
+  --band-muted: var(--on-dark-muted);
+  --band-value: var(--on-dark);
+  --band-rule: var(--line-dark);
+  --band-rule-strong: var(--on-dark);
+  --band-rule-strong: color-mix(in srgb, var(--on-dark) 44%, transparent);
+  --band-chip-bg: var(--mint-400);
+  --band-chip-fg: var(--indigo-950);
+  --band-focus: var(--indigo-950);
+}
+
+/* Cover ------------------------------------------------------------------ */
+
+.summary-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: clamp(24px, 4vw, 56px);
+  align-items: center;
+  /* Tuned so the cover and the mint KPI strip both sit above the fold on 699px-tall laptops. */
+  padding-block: clamp(34px, 3.4vw, 54px) clamp(42px, 4.4vw, 70px);
+}
+
+/* Big mint loop ring behind the seal — echoes the Wrapped cover masthead. It stops at the
+   viewport edge (the gutter) so the full-bleed cover never causes sideways scroll. */
+.summary-hero__ring {
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  right: calc(-1 * var(--gutter));
+  width: clamp(300px, 26vw, 400px);
+  aspect-ratio: 1;
+  translate: 0 -50%;
+  border-radius: 50%;
+  border: clamp(22px, 2.8vw, 44px) solid color-mix(in srgb, var(--mint-400) 24%, transparent);
+  pointer-events: none;
+}
+
+.summary-hero__copy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.summary-hero .kicker--ink {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--gold-400);
+}
+
+.summary-hero .kicker--ink::before {
+  content: '';
+  width: 22px;
+  height: 2px;
+  background: var(--mint-400);
+}
+
+.summary-hero h1 {
+  font-size: clamp(2.35rem, 4.7vw, 4.6rem);
+  line-height: 0.93;
+  max-width: 15ch;
+  margin-bottom: 16px;
+  color: var(--on-dark);
+}
+
+.summary-hero__lead {
+  max-width: 58ch;
+  margin-bottom: 18px;
+  font-size: clamp(1rem, 1.25vw, 1.08rem);
+  line-height: 1.65;
+  color: var(--on-dark-muted);
+}
+
+.summary-hero__lead strong {
+  color: var(--on-dark);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.summary-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 0;
+  margin-bottom: 4px;
+}
+
+.summary-meta li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  line-height: 1.5;
+  color: var(--on-dark-muted);
+}
+
+.summary-meta li + li::before {
+  content: '·';
+  margin: 0 9px 0 3px;
+  color: var(--mint-400);
+}
+
+.summary-meta .icon {
+  color: var(--mint-300);
+}
+
+.summary-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 14px;
+  margin-top: 24px;
+}
+
+/* Gold seal on the indigo cover, with a mint keyline ring. */
+.summary-hero__stamp {
+  position: relative;
+  z-index: 1;
+  justify-self: end;
+  width: clamp(170px, 17vw, 220px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1.5px solid var(--gold-400);
+  outline: 1.5px solid var(--mint-300);
+  outline-offset: 5px;
+  background: var(--gold-400);
+  color: var(--indigo-950);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  text-align: center;
+  transform: rotate(7deg);
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  line-height: 1.5;
+}
+
+.summary-hero__stamp .asterisk {
+  color: var(--indigo-950);
+  margin-bottom: 3px;
+}
+
+.summary-hero__stamp strong {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 760;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  line-height: 1.1;
+}
+
+.summary-hero__stamp span:last-child {
+  opacity: 0.72;
+}
+
+/* Headline numbers — the mint band --------------------------------------- */
+
+.summary-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  --band-bg: var(--mint-400);
+  --band-focus: var(--mint-400);
+  --kpi-rule: color-mix(in srgb, var(--indigo-950) 26%, transparent);
+  padding-block: clamp(6px, 0.8vw, 12px);
+  color: var(--indigo-950);
+}
+
+.summary-kpis > div {
+  padding: 20px clamp(12px, 2vw, 26px) 22px;
+  border-left: 1px solid var(--kpi-rule);
+  min-width: 0;
+}
+
+.summary-kpis > div:first-child {
+  border-left: 0;
+  padding-left: 0;
+}
+
+.summary-kpis > div:last-child {
+  padding-right: 0;
+}
+
+.summary-kpis__label {
+  display: block;
+  margin-bottom: 11px;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--indigo-950);
+}
+
+.summary-kpis strong {
+  display: block;
+  margin-bottom: 8px;
+  font-family: var(--font-display);
+  font-weight: 780;
+  font-size: clamp(1.7rem, 3.05vw, 2.95rem);
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  color: var(--indigo-950);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.summary-kpis__note {
+  display: block;
+  max-width: 29ch;
+  font-size: 0.77rem;
+  line-height: 1.48;
+  color: var(--indigo-950);
+}
+
+/* Sections & numbered heads ---------------------------------------------- */
+
+.summary-section {
+  scroll-margin-top: 92px;
+}
+
+/* Each numbered spread opens with the chapter number set as a filled tab, then the title and
+   its working note. The tab is dark on light bands and mint (or gold) on the indigo ones. */
+.summary-section__head {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  column-gap: 14px;
+  row-gap: 8px;
+  align-items: start;
+  margin-bottom: clamp(22px, 2.8vw, 34px);
+}
+
+.summary-section__num {
+  grid-row: 1 / span 2;
+  align-self: start;
+  justify-self: start;
+  display: inline-grid;
+  place-items: center;
+  min-width: 34px;
+  height: 27px;
+  margin-top: 5px;
+  padding: 0 6px;
+  border-radius: var(--radius-xs);
+  background: var(--band-chip-bg);
+  color: var(--band-chip-fg);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+.summary-section__head h2 {
+  grid-column: 2;
+  font-size: clamp(1.85rem, 3vw, 2.8rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--band-ink);
+}
+
+.summary-section__head p {
+  grid-column: 2;
+  max-width: 76ch;
+  font-size: 0.96rem;
+  line-height: 1.62;
+  color: var(--band-soft);
+}
+
+/* 01 — At a glance ------------------------------------------------------- */
+
+.glance-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 2px solid var(--band-ink);
+  border-bottom: 1.5px solid var(--band-ink);
+}
+
+.glance-grid > div {
+  padding: 19px clamp(12px, 2vw, 26px) 21px;
+  border-bottom: 1px solid var(--band-rule-strong);
+  border-left: 1px solid var(--band-rule-strong);
+  min-width: 0;
+}
+
+.glance-grid > div:nth-child(3n + 1) {
+  border-left: 0;
+  padding-left: 0;
+}
+
+.glance-grid > div:nth-child(3n) {
+  padding-right: 0;
+}
+
+.glance-grid > div:nth-last-child(-n + 3) {
+  border-bottom: 0;
+}
+
+.glance-grid dt {
+  margin-bottom: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--band-muted);
+}
+
+.glance-grid dd {
+  margin-bottom: 7px;
+  font-family: var(--font-display);
+  font-weight: 760;
+  font-size: clamp(1.34rem, 2.1vw, 1.88rem);
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  color: var(--band-value);
+  overflow-wrap: anywhere;
+}
+
+.glance-grid > div > span {
+  display: block;
+  font-size: 0.81rem;
+  line-height: 1.5;
+  color: var(--band-soft);
+}
+
+/* 02 — Monthly cashflow: plate + flow bars ------------------------------ */
+
+/* Printed plates always sit on bright paper stock with ink type, whatever band carries them. */
+.summary-chart {
+  padding: clamp(17px, 2.4vw, 27px);
+  background: var(--paper-bright);
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
+  border-radius: var(--radius-xs);
+  margin-bottom: 22px;
+}
+
+.flow-bars__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-bottom: 14px;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.flow-bars__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.flow-bars__legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+}
+
+.flow-bars__legend i.is-in {
+  background: var(--mint-400);
+}
+
+.flow-bars__legend i.is-out {
+  background: var(--indigo-900);
+}
+
+.flow-bars__scroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.flow-bars__inner {
+  min-width: 620px;
+}
+
+.flow-bars__plot {
+  height: 196px;
+  padding-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: clamp(6px, 1.4vw, 18px);
+  align-items: end;
+  border-bottom: 1.5px solid var(--ink);
+}
+
+.flow-bars__group {
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+}
+
+.flow-bars__bar {
+  width: min(38%, 17px);
+  height: 100%;
+  transform-origin: bottom;
+  transform: scaleY(var(--v));
+  animation: bar-grow 800ms var(--ease-out) both;
+  animation-delay: calc(var(--i) * 35ms);
+}
+
+.flow-bars__bar--in {
+  background: var(--mint-400);
+}
+
+.flow-bars__bar--out {
+  background: var(--indigo-900);
+}
+
+.flow-bars__labels {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: clamp(6px, 1.4vw, 18px);
+  margin-top: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* Tables ----------------------------------------------------------------- */
+
+.summary-table-wrap {
+  margin-top: 20px;
+}
+
+.summary-table {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.summary-table th,
+.summary-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--band-rule);
+  text-align: left;
+  vertical-align: middle;
+  line-height: 1.42;
+}
+
+.summary-table th:first-child,
+.summary-table td:first-child {
+  padding-left: 0;
+}
+
+.summary-table th:last-child,
+.summary-table td:last-child {
+  padding-right: 0;
+}
+
+.summary-table thead th {
+  border-bottom: 1.5px solid var(--band-ink);
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--band-muted);
+  white-space: nowrap;
+}
+
+.summary-table tbody th,
+.summary-table tfoot th {
+  font-family: var(--font-body);
+  font-weight: 630;
+  color: var(--band-ink);
+}
+
+.summary-table .is-num {
+  text-align: right;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--band-soft);
+}
+
+.summary-table td.is-negative {
+  color: var(--error);
+}
+
+.summary-band--night .summary-table td.is-negative {
+  color: var(--coral-500);
+}
+
+/* Peak-spend row in the monthly table: a warm butter tint lifts it off the gold band. */
+.summary-table tbody tr.is-peak > * {
+  background: color-mix(in srgb, var(--gold-400) 26%, transparent);
+}
+
+/* Deepen negatives a touch on the tinted peak row so they stay above 4.5:1. */
+.summary-table tbody tr.is-peak > td.is-negative {
+  color: var(--error);
+  color: color-mix(in srgb, var(--error) 82%, var(--ink));
+}
+
+.summary-table tbody tr.is-peak > th {
+  padding-left: 10px;
+  box-shadow: inset 3px 0 0 var(--gold-500);
+}
+
+.summary-table tbody tr.is-peak > td:last-child {
+  padding-right: 10px;
+}
+
+.summary-table__flag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 5px;
+  background: var(--indigo-950);
+  color: var(--paper-bright);
+  font-family: var(--font-mono);
+  font-size: 0.48rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+
+.summary-band--night .summary-table__flag {
+  background: var(--mint-400);
+  color: var(--indigo-950);
+}
+
+.summary-table tfoot th,
+.summary-table tfoot td {
+  padding-top: 12px;
+  border-top: 1.5px solid var(--band-ink);
+  border-bottom: 0;
+  font-weight: 650;
+}
+
+.summary-table tfoot td.is-num {
+  color: var(--band-ink);
+  font-weight: 500;
+}
+
+.summary-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 9px;
+  border-radius: 50%;
+  vertical-align: 0;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent);
+}
+
+.summary-rank {
+  width: 44px;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 500;
+  color: var(--band-value) !important;
+}
+
+.summary-empty {
+  padding: 20px 22px;
+  background: var(--paper-bright);
+  color: var(--ink-soft);
+  border-left: 4px solid var(--mint-400);
+  border-radius: var(--radius-xs);
+  font-size: 0.94rem;
+  line-height: 1.6;
+}
+
+.summary-band--night .summary-empty {
+  background: var(--indigo-900);
+  color: var(--on-dark-muted);
+}
+
+.summary-footnote {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 86ch;
+  margin-top: 12px;
+  font-size: 0.77rem;
+  line-height: 1.58;
+  color: var(--band-muted);
+}
+
+.summary-footnote .icon {
+  margin-top: 2px;
+  flex: none;
+}
+
+.summary-band--night .summary-footnote .icon {
+  color: var(--mint-300);
+}
+
+/* Category wheel, re-dressed for the white "sheet" spread ------------------ */
+
+.summary-band .wheel__svg {
+  color: var(--band-ink);
+}
+
+.summary-band .wheel__center-label {
+  color: var(--band-soft);
+}
+
+.summary-band .wheel__center-value {
+  color: var(--band-value);
+}
+
+.summary-band .wheel__center-share {
+  color: var(--band-muted);
+}
+
+.summary-band .wheel__total {
+  border-bottom-color: var(--band-ink);
+}
+
+.summary-band .wheel__total span {
+  color: var(--band-muted);
+}
+
+.summary-band .wheel__total strong {
+  color: var(--band-value);
+}
+
+.summary-band .wheel__legend-item {
+  border-bottom-color: var(--band-rule);
+}
+
+.summary-band .wheel__legend-name {
+  color: var(--band-ink);
+}
+
+.summary-band .wheel__legend-share {
+  color: var(--band-soft);
+}
+
+.summary-band .wheel__legend-amount {
+  color: var(--band-soft);
+}
+
+/* Stat strips ------------------------------------------------------------ */
+
+.summary-stat-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1.5px solid var(--band-ink);
+  border-bottom: 1px solid var(--band-rule-strong);
+  margin-bottom: 18px;
+}
+
+.summary-stat-strip > div {
+  padding: 15px clamp(10px, 1.9vw, 23px) 17px;
+  border-left: 1px solid var(--band-rule);
+  min-width: 0;
+}
+
+.summary-stat-strip > div:first-child {
+  border-left: 0;
+  padding-left: 0;
+}
+
+.summary-stat-strip dt {
+  margin-bottom: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.57rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.45;
+  color: var(--band-muted);
+}
+
+.summary-stat-strip dd {
+  margin-bottom: 5px;
+  font-family: var(--font-display);
+  font-weight: 760;
+  font-size: clamp(1.3rem, 2.15vw, 1.95rem);
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  color: var(--band-value);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.summary-stat-strip dd small {
+  font-family: var(--font-body);
+  font-size: 0.55em;
+  font-weight: 450;
+  color: var(--band-muted);
+  letter-spacing: 0;
+}
+
+.summary-stat-strip span {
+  display: block;
+  font-size: 0.77rem;
+  line-height: 1.5;
+  color: var(--band-muted);
+}
+
+.summary-stat-strip--five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.summary-stat-strip--five > div {
+  padding-inline: clamp(8px, 1.4vw, 18px);
+}
+
+.summary-stat-strip--five > div:first-child {
+  padding-left: 0;
+}
+
+/* 06 — The savings strip becomes a mint envelope inside the paper spread. */
+.summary-stat-strip--savings {
+  background: var(--mint-100);
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-xs);
+  box-shadow: 4px 4px 0 var(--mint-400);
+  margin-top: 28px;
+  margin-bottom: 2px;
+  padding: 2px clamp(14px, 2vw, 26px) 4px;
+}
+
+/* 06 — Busiest days, habits & savings: calendar plate -------------------- */
+
+.summary-calendar {
+  padding: clamp(16px, 2.3vw, 24px) clamp(16px, 2.4vw, 26px) 16px;
+  background: var(--paper-bright);
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--mint-400);
+  border-radius: var(--radius-xs);
+  margin-bottom: 24px;
+}
+
+.summary-calendar__head {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-bottom: 15px;
+  color: var(--ink-soft);
+}
+
+.heatmap--paper .heatmap__scroll::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+}
+
+/* 05 — Fees & charges: after-hours receipt spread ------------------------ */
+
+.summary-section--fees .summary-section__num {
+  background: var(--gold-400);
+  color: var(--indigo-950);
+}
+
+.summary-section--fees .summary-stat-strip dt {
+  color: var(--gold-400);
+}
+
+.summary-section--fees .summary-stat-strip > div:first-child dd {
+  color: var(--gold-400);
+}
+
+.summary-section--fees .summary-table-wrap {
+  margin-top: 26px;
+}
+
+/* 07 — Personality: full-bleed indigo spread ------------------------------ */
+
+.summary-persona {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: clamp(20px, 4vw, 56px);
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+  color: var(--on-dark);
+  --focus-inner: var(--indigo-950);
+}
+
+.summary-persona::before {
+  content: '';
+  position: absolute;
+  left: -16%;
+  top: -30%;
+  width: 54%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: clamp(26px, 3.2vw, 50px) solid color-mix(in srgb, var(--mint-400) 14%, transparent);
+  pointer-events: none;
+}
+
+.summary-persona__art {
+  position: relative;
+  z-index: 1;
+}
+
+.summary-persona__art img {
+  width: min(100%, 470px);
+  height: auto;
+  margin-left: 0;
+}
+
+.summary-persona__copy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  padding-left: clamp(0px, 3vw, 46px);
+  border-left: 1.5px solid var(--line-dark);
+}
+
+.summary-persona__copy h3 {
+  font-family: var(--font-display);
+  font-size: clamp(2.1rem, 3.8vw, 3.8rem);
+  line-height: 0.94;
+  letter-spacing: -0.022em;
+  color: var(--on-dark);
+  margin-bottom: 12px;
+  max-width: 11ch;
+}
+
+.summary-persona__tagline {
+  margin-bottom: 12px;
+  font-family: var(--font-display);
+  font-size: clamp(1.05rem, 1.5vw, 1.28rem);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--mint-300);
+}
+
+.summary-persona__desc {
+  max-width: 58ch;
+  margin-bottom: 18px;
+  font-size: 0.94rem;
+  line-height: 1.66;
+  color: var(--on-dark-muted);
+}
+
+.summary-persona__cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(18px, 3vw, 36px);
+  align-items: start;
+}
+
+.summary-persona__reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 13px;
+  border-top: 1px solid var(--line-dark);
+}
+
+.summary-persona__reasons li span {
+  display: block;
+  margin-bottom: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.54rem;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--gold-400);
+}
+
+.summary-persona__reasons li p {
+  font-size: 0.79rem;
+  line-height: 1.5;
+  color: var(--on-dark-muted);
+}
+
+/* Trait meters (shared with the story) tuned for the indigo spread. */
+.summary-persona .traits {
+  border-top-color: var(--line-dark);
+}
+
+.summary-persona .trait__track {
+  background: color-mix(in srgb, var(--on-dark) 16%, transparent);
+  height: 6px;
+}
+
+/* 08 — Things we noticed: receipt slips pinned to the butter spread ------- */
+
+.summary-observations {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(14px, 1.6vw, 20px);
+}
+
+.summary-observations li {
+  --note-accent: var(--mint-400);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 24px clamp(18px, 2vw, 26px) 22px;
+  background: var(--paper-bright);
+  color: var(--ink);
+  border-radius: var(--radius-xs);
+  box-shadow: 4px 4px 0 var(--ink);
+  break-inside: avoid;
+}
+
+.summary-observations li:nth-child(4n + 2) {
+  --note-accent: var(--indigo-900);
+}
+
+.summary-observations li:nth-child(4n + 3) {
+  --note-accent: var(--gold-500);
+}
+
+.summary-observations li:nth-child(4n + 4) {
+  --note-accent: var(--coral-500);
+}
+
+.summary-observations li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: var(--note-accent);
+}
+
+.summary-observations__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 10px;
+  color: var(--indigo-900);
+}
+
+.summary-observations__top span {
+  font-family: var(--font-mono);
+  font-size: 0.59rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--indigo-900);
+}
+
+.summary-observations h3 {
+  margin-bottom: 6px;
+  font-size: clamp(1.15rem, 1.65vw, 1.42rem);
+  line-height: 1.1;
+  letter-spacing: -0.014em;
+  color: var(--ink);
+}
+
+.summary-observations p {
+  font-size: 0.89rem;
+  line-height: 1.62;
+  color: var(--ink-soft);
+}
+
+.summary-observations__stat {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 4px 7px;
+  background: var(--mint-400);
+  color: var(--indigo-950);
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* 09 — How we counted: notched working notes ----------------------------- */
+
+.summary-method {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(28px, 4.5vw, 64px);
+}
+
+.summary-method > div {
+  --note-accent: var(--mint-400);
+  position: relative;
+  padding: 18px 0 17px;
+  border-top: 1.5px solid var(--band-ink);
+}
+
+.summary-method > div:nth-child(4n + 2) {
+  --note-accent: var(--indigo-900);
+}
+
+.summary-method > div:nth-child(4n + 3) {
+  --note-accent: var(--gold-500);
+}
+
+.summary-method > div:nth-child(4n + 4) {
+  --note-accent: var(--coral-500);
+}
+
+/* A short colour tab notched over each rule gives the ledger rhythm without adding boxes. */
+.summary-method > div::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 0;
+  width: 36px;
+  height: 4.5px;
+  background: var(--note-accent);
+}
+
+.summary-method h3 {
+  font-size: 1.04rem;
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+  margin-bottom: 6px;
+  color: var(--band-ink);
+}
+
+.summary-method p {
+  font-size: 0.84rem;
+  line-height: 1.66;
+  color: var(--band-soft);
+}
+
+.summary-checks {
+  margin-top: 22px;
+  border-top: 2px solid var(--band-ink);
+  border-bottom: 1px solid var(--band-rule-strong);
+}
+
+.summary-checks summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 15px 0;
+  list-style: none;
+  cursor: pointer;
+  font-size: 0.96rem;
+  font-weight: 650;
+}
+
+.summary-checks summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary-checks summary .icon {
+  transition: transform var(--dur) var(--ease-out);
+}
+
+.summary-checks[open] summary .icon {
+  transform: rotate(180deg);
+}
+
+.summary-checks ul {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 8px;
+}
+
+.summary-checks li {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 10px;
+  padding: 11px 0;
+  border-top: 1px solid var(--band-rule);
+}
+
+.summary-checks li > .icon {
+  margin-top: 2px;
+}
+
+.summary-checks li.is-pass > .icon {
+  color: var(--indigo-900);
+}
+
+.summary-checks li.is-warn > .icon {
+  color: var(--error);
+}
+
+.summary-checks li.is-info > .icon {
+  color: var(--muted);
+}
+
+.summary-checks li strong {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 0.9rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.summary-checks li p {
+  font-size: 0.82rem;
+  line-height: 1.56;
+  color: var(--muted);
+}
+
+.summary-checks .summary-footnote {
+  padding: 0 0 14px 32px;
+}
+
+/* Closing call to action + privacy note + footer -------------------------- */
+
+.summary-closing {
+  padding-block: clamp(42px, 4.8vw, 76px) clamp(36px, 4.4vw, 64px);
+}
+
+.summary-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 24px 40px;
+  margin-bottom: 34px;
+}
+
+.summary-bottom .kicker--ink {
+  color: var(--gold-400);
+}
+
+.summary-bottom h2 {
+  margin-top: 8px;
+  font-size: clamp(1.9rem, 3.2vw, 2.9rem);
+  line-height: 1;
+  max-width: 15ch;
+  color: var(--on-dark);
+}
+
+.summary-bottom__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+}
+
+.summary-bottom__actions .text-link {
+  font-size: 0.9rem;
+  color: var(--on-dark);
+  text-decoration-color: var(--mint-400);
+}
+
+.summary-bottom__actions .text-link:hover {
+  color: var(--mint-300);
+}
+
+.summary-privacy {
+  margin: 0;
+  padding-top: 22px;
+  border-top: 1px solid var(--line-dark);
+  font-size: 0.78rem;
+  line-height: 1.7;
+  color: var(--on-dark-muted);
+  max-width: 110ch;
+}
+
+.summary-privacy > .icon {
+  display: inline-block;
+  vertical-align: -3px;
+  margin-right: 4px;
+  color: var(--mint-300);
+}
+
+.summary-privacy strong {
+  color: var(--on-dark);
+  overflow-wrap: anywhere;
+}
+
+.summary-oasis-link {
+  color: var(--on-dark);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--mint-400);
+  text-underline-offset: 3px;
+}
+
+.summary-oasis-link:hover {
+  color: var(--mint-300);
+}
+
+.summary-footer {
+  padding: 22px 0;
+  background: var(--indigo-950);
+  color: var(--on-dark);
+  border-top: 1px solid var(--line-dark-soft);
+  --focus-inner: var(--indigo-950);
+}
+
+.summary-footer__inner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+}
+
+.summary-footer .brand-lockup__logo {
+  height: 24px;
+}
+
+.summary-footer .brand-lockup__name {
+  font-size: 1.05rem;
+}
+
+.summary-footer .brand-lockup__edition {
+  color: var(--mint-300);
+}
+
+.summary-footer .oasis-credit {
+  font-size: 0.8rem;
+}
+
+.summary-footer .oasis-credit__link {
+  text-decoration-color: var(--mint-400);
+}
+
+.summary-footer .oasis-credit__link:hover {
+  color: var(--mint-400);
+}
+
+.summary-footer__note {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--on-dark-muted);
+}
+
+/* Responsive ------------------------------------------------------------- */
+
+@media (max-width: 960px) {
+  .summary-hero {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .summary-hero__ring,
+  .summary-hero__stamp {
+    display: none;
+  }
+
+  .summary-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .summary-kpis > div {
+    padding: 17px 14px 19px;
+    border-top: 1px solid var(--kpi-rule);
+  }
+
+  .summary-kpis > div:nth-child(-n + 2) {
+    border-top: 0;
+  }
+
+  .summary-kpis > div:nth-child(odd) {
+    border-left: 0;
+    padding-left: 0;
+  }
+
+  .summary-kpis > div:nth-child(even) {
+    border-left: 1px solid var(--kpi-rule);
+    padding-right: 0;
+  }
+
+  .summary-kpis > div:nth-child(n + 3) {
+    padding-bottom: 19px;
+  }
+
+  .glance-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .glance-grid > div,
+  .glance-grid > div:nth-child(3n + 1),
+  .glance-grid > div:nth-child(3n) {
+    padding: 17px 16px 19px;
+    border-left: 1px solid var(--band-rule-strong);
+    border-bottom: 1px solid var(--band-rule-strong);
+    padding-right: 16px;
+  }
+
+  .glance-grid > div:nth-child(2n + 1) {
+    border-left: 0;
+    padding-left: 0;
+  }
+
+  .glance-grid > div:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+
+  .summary-stat-strip,
+  .summary-stat-strip--five {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .summary-stat-strip > div,
+  .summary-stat-strip--five > div {
+    padding: 14px 14px 16px;
+    border-top: 1px solid var(--band-rule);
+    border-left: 1px solid var(--band-rule);
+  }
+
+  .summary-stat-strip > div:nth-child(-n + 2) {
+    border-top: 0;
+  }
+
+  .summary-stat-strip > div:nth-child(odd) {
+    border-left: 0;
+    padding-left: 0;
+  }
+
+  .summary-stat-strip > div:nth-child(even) {
+    padding-right: 0;
+  }
+
+  .summary-persona {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .summary-persona__art img {
+    width: min(66%, 270px);
+    margin: 0 auto;
+  }
+
+  .summary-persona__copy {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .summary-method {
+    grid-template-columns: 1fr;
+  }
+
+  .summary-bottom {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .summary-footer__note {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .summary-header__inner {
+    height: 60px;
+    gap: 10px;
+  }
+
+  .summary-header__actions {
+    gap: 6px;
+  }
+
+  .summary-header__back {
+    padding: 8px;
+    min-height: 44px;
+  }
+
+  .summary-header__back-label {
+    display: none;
+  }
+
+  .summary-header__actions .btn--small {
+    padding: 8px 12px;
+    font-size: 0.84rem;
+  }
+
+  .summary-header__pdf-full {
+    display: none;
+  }
+
+  .summary-header__pdf-short {
+    display: inline;
+  }
+
+  .summary-header .brand-lockup__credit {
+    display: none;
+  }
+
+  .summary-hero h1 {
+    font-size: clamp(2.2rem, 10vw, 3rem);
+  }
+
+  .summary-hero__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .summary-hero__actions .btn {
+    width: 100%;
+  }
+
+  .summary-kpis strong {
+    font-size: clamp(1.4rem, 6.8vw, 1.9rem);
+  }
+
+  .summary-kpis__label {
+    font-size: 0.52rem;
+  }
+
+  .summary-kpis__note {
+    font-size: 0.72rem;
+  }
+
+  .summary-section__head {
+    grid-template-columns: 32px minmax(0, 1fr);
+    column-gap: 10px;
+    row-gap: 7px;
+  }
+
+  .summary-section__head h2 {
+    font-size: clamp(1.7rem, 7.6vw, 2.15rem);
+  }
+
+  .summary-section__num {
+    min-width: 28px;
+    height: 23px;
+    margin-top: 4px;
+    padding: 0 4px;
+    font-size: 0.6rem;
+  }
+
+  .summary-chart {
+    box-shadow: 5px 5px 0 var(--ink);
+    padding: 15px 14px;
+  }
+
+  .flow-bars__inner {
+    min-width: 560px;
+  }
+
+  .summary-calendar {
+    padding: 15px 14px 13px;
+    box-shadow: 4px 4px 0 var(--mint-400);
+  }
+
+  .glance-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .glance-grid > div,
+  .glance-grid > div:nth-child(3n + 1),
+  .glance-grid > div:nth-child(3n),
+  .glance-grid > div:nth-child(2n + 1) {
+    padding: 15px 0 17px;
+    border-left: 0;
+    border-bottom: 1px solid var(--band-rule-strong);
+  }
+
+  .glance-grid > div:nth-last-child(2) {
+    border-bottom: 1px solid var(--band-rule-strong);
+  }
+
+  .glance-grid > div:last-child {
+    border-bottom: 0;
+  }
+
+  .summary-stat-strip dd {
+    font-size: clamp(1.2rem, 5.6vw, 1.55rem);
+  }
+
+  .summary-stat-strip--savings {
+    padding: 2px 14px 4px;
+  }
+
+  .summary-persona {
+    gap: 8px;
+  }
+
+  .summary-persona__copy h3 {
+    font-size: clamp(2rem, 9vw, 2.8rem);
+  }
+
+  .summary-persona__cols {
+    grid-template-columns: 1fr;
+  }
+
+  .summary-observations {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .summary-observations li {
+    padding: 22px 16px 20px;
+  }
+
+  .summary-checks .summary-footnote {
+    padding-left: 0;
+  }
+
+  .summary-bottom {
+    gap: 20px;
+    margin-bottom: 28px;
+  }
+
+  .summary-bottom__actions {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .summary-bottom__actions .btn {
+    width: 100%;
+  }
+
+  .summary-footer__inner {
+    gap: 8px 14px;
+  }
+}
+
+@media (max-width: 380px) {
+  .summary-header__actions .btn--small {
+    padding: 8px 9px;
+    font-size: 0.78rem;
+    gap: 6px;
+  }
+}
+
+/* Summary hero + KPI entrance (above the fold; the report below stays print-static). */
+@keyframes summary-rise {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.summary-hero__copy > * {
+  animation: summary-rise 720ms var(--ease-out-expo) both;
+}
+.summary-hero__copy > :nth-child(1) { animation-delay: 50ms; }
+.summary-hero__copy > :nth-child(2) { animation-delay: 120ms; }
+.summary-hero__copy > :nth-child(3) { animation-delay: 200ms; }
+.summary-hero__copy > :nth-child(4) { animation-delay: 270ms; }
+.summary-hero__copy > :nth-child(5) { animation-delay: 330ms; }
+
+.summary-hero__stamp {
+  animation: summary-rise 820ms var(--ease-out-expo) 200ms both;
+}
+
+.summary-kpis > div {
+  animation: summary-rise 680ms var(--ease-out-expo) both;
+}
+.summary-kpis > div:nth-child(1) { animation-delay: 260ms; }
+.summary-kpis > div:nth-child(2) { animation-delay: 320ms; }
+.summary-kpis > div:nth-child(3) { animation-delay: 380ms; }
+.summary-kpis > div:nth-child(4) { animation-delay: 440ms; }

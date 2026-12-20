@@ -1,0 +1,131 @@
+/* ========================================================================== */
+/* Wrapped soundtrack mini player                                             */
+/* ========================================================================== */
+
+.music-modal {
+  width: min(440px, calc(100vw - 28px));
+  max-width: none;
+  padding: 0;
+  margin: auto;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-xs);
+  background: var(--paper-bright);
+  color: var(--ink);
+  box-shadow: 8px 8px 0 var(--mint-400);
+  overflow: visible;
+  animation: music-modal-in 320ms var(--ease-out-expo) both;
+}
+
+.music-modal::backdrop {
+  background: rgba(8, 5, 24, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+@keyframes music-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.music-modal__body {
+  padding: 16px 16px 14px;
+}
+
+.music-modal__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.music-modal__eyebrow {
+  margin-bottom: 5px;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.music-modal__title {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 780;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.music-modal__artist {
+  margin-top: 4px;
+  font-size: 0.86rem;
+  font-weight: 560;
+  color: var(--ink-soft);
+}
+
+.music-modal__close {
+  flex: none;
+  border: 1px solid var(--border-strong);
+  color: var(--ink);
+}
+
+.music-modal__close:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.music-modal__frame {
+  aspect-ratio: 16 / 9;
+  border: 1.5px solid var(--ink);
+  border-radius: 1px;
+  background: #0b0916;
+  overflow: hidden;
+  box-shadow: 4px 4px 0 var(--gold-400);
+}
+
+.music-modal__frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.music-modal__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.music-modal__foot p {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.music-modal__foot p .icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.music-modal__link {
+  align-self: flex-start;
+  font-size: 0.82rem;
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-modal {
+    animation: none;
+  }
+}

@@ -1,0 +1,97 @@
+:root {
+  /* Typography */
+  --font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Trebuchet MS', sans-serif;
+  --font-body: 'Instrument Sans Variable', 'Instrument Sans', 'Helvetica Neue', sans-serif;
+  --font-mono: 'DM Mono', 'SFMono-Regular', Consolas, monospace;
+
+  /* Colour — paper & ink */
+  --paper: oklch(95.7% 0.011 95.2); /* #F3F1E9 */
+  --paper-bright: oklch(98.4% 0.007 97.3); /* #FBFAF5 */
+  --paper-deep: #e9e5d9;
+  --ink: oklch(20% 0.047 287.1); /* #15122A */
+  --ink-soft: #2c2743;
+  --muted: oklch(50.3% 0.041 291.9); /* #64607A */
+  --muted-light: #8b86a0;
+  --border: oklch(86.7% 0.017 91.6); /* #D7D3C7 */
+  --border-strong: #b9b3a3;
+
+  /* Colour — brand */
+  --indigo-950: oklch(18.3% 0.08 285.1); /* #110833 */
+  --indigo-900: oklch(26.2% 0.131 282.7); /* #210F60 */
+  --indigo-800: oklch(31.7% 0.151 283.2); /* #2E1A7A */
+  --indigo-700: oklch(40% 0.164 284.4); /* #43309A */
+  --mint-400: oklch(76.1% 0.15 168); /* #1DCF9F */
+  --mint-500: oklch(69.9% 0.139 167.7); /* #16B98D */
+  --mint-300: #5ce3be;
+  --mint-200: oklch(92.7% 0.062 173.2); /* #BDF5E3 */
+  --mint-100: oklch(95.9% 0.032 172.1); /* #DDF9EF */
+  --gold-400: oklch(85.3% 0.134 87.5); /* #F4C95D */
+  --gold-500: oklch(77.9% 0.144 84.2); /* #E2AE33 */
+  --gold-100: #fbf0d2;
+  --coral-500: #f36f56;
+  --coral-100: #fde6e0;
+  --sky-500: #62b4f4;
+  --lilac-500: #a99bf7;
+  --slate-500: #7c7890;
+
+  /* Text on dark fields */
+  --on-dark: #f6f2e7;
+  --on-dark-muted: #bdb6d9;
+  --line-dark: rgba(246, 242, 231, 0.24);
+  --line-dark-soft: rgba(246, 242, 231, 0.12);
+
+  /* Semantic */
+  --error: oklch(54.1% 0.171 30); /* #BE3A2B */
+  --error-bg: #fbe8e3;
+  --success: oklch(69.9% 0.139 167.7); /* #16B98D */
+  --warning: oklch(77.9% 0.144 84.2); /* #E2AE33 */
+
+  /* Spacing (4px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+  --space-32: 128px;
+  --gutter: clamp(20px, 4vw, 56px);
+  --shell: 1360px;
+
+  /* Shape */
+  --radius-xs: 2px;
+  --radius-lg: 16px;
+  --radius-round: 50%;
+  --shadow-print: 4px 4px 0 var(--mint-400);
+  --shadow-print-gold: 4px 4px 0 var(--gold-400);
+  --shadow-print-paper: 4px 4px 0 var(--paper-bright);
+
+  /* Motion */
+  --dur-fast: 140ms;
+  --dur: 260ms;
+  --dur-slow: 420ms;
+  --dur-fold: 560ms;
+  --dur-rise: 640ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-soft: cubic-bezier(0.33, 1, 0.68, 1);
+  --ease-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Structure */
+  --header-h: 76px;
+  --ring: var(--mint-400);
+  --ring-offset: var(--paper-bright);
+  --focus-inner: var(--paper-bright);
+}
+
+@media (max-width: 640px) {
+  :root {
+    --header-h: 64px;
+  }
+}

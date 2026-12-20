@@ -1,0 +1,129 @@
+/* ========================================================================== */
+/* Edition palettes                                                           */
+/* Scoped token remaps for the Wrapped story and summary page. The default   */
+/* "Midnight Ledger" uses the root tokens in tokens.css untouched.           */
+/* ========================================================================== */
+
+/* Mint Condition — pine darks, fresh mint, butter highlights ---------------- */
+.story[data-theme='mint-condition'],
+.summary-page[data-theme='mint-condition'] {
+  --paper: #eff7f1;
+  --paper-bright: #fafefb;
+  --paper-deep: #dcebe2;
+  --ink: #0b2622;
+  --ink-soft: #1d3d37;
+  --muted: #4c6b64;
+  --muted-light: #7c9891;
+  --border: #cfe1d9;
+  --border-strong: #a8c6bc;
+  --indigo-950: #062b25;
+  --indigo-900: #0b3d34;
+  --indigo-800: #105045;
+  --indigo-700: #176758;
+  --mint-400: #2be0b2;
+  --mint-500: #17c197;
+  --mint-300: #74efd0;
+  --mint-200: #bff7e7;
+  --mint-100: #e2fbf4;
+  --gold-400: #f6c453;
+  --gold-500: #e3ac25;
+  --gold-100: #fdf2d2;
+  --on-dark: #f4fbf7;
+  --on-dark-muted: #b2d4ca;
+  --line-dark: rgba(244, 251, 247, 0.24);
+  --line-dark-soft: rgba(244, 251, 247, 0.12);
+  --shadow-print-paper: 4px 4px 0 var(--paper-bright);
+}
+
+/* Gold Standard — espresso ink, warm gold, emerald receipts ------------------ */
+.story[data-theme='gold-standard'],
+.summary-page[data-theme='gold-standard'] {
+  --paper: #fbf4e4;
+  --paper-bright: #fffbf1;
+  --paper-deep: #f0e4cb;
+  --ink: #20140a;
+  --ink-soft: #3d2b18;
+  --muted: #78634b;
+  --muted-light: #9c8870;
+  --border: #e5d7bc;
+  --border-strong: #c8b594;
+  --indigo-950: #1e1208;
+  --indigo-900: #2e1d0e;
+  --indigo-800: #412b16;
+  --indigo-700: #593a1f;
+  --mint-400: #1fad84;
+  --mint-500: #168c6b;
+  --mint-300: #66ddbb;
+  --mint-200: #b8f1df;
+  --mint-100: #dff8f0;
+  --gold-400: #f4c95d;
+  --gold-500: #d9a22b;
+  --gold-100: #fbf0d2;
+  --on-dark: #fcf7ec;
+  --on-dark-muted: #dccbb2;
+  --line-dark: rgba(252, 247, 236, 0.24);
+  --line-dark-soft: rgba(252, 247, 236, 0.12);
+  --shadow-print-paper: 4px 4px 0 var(--paper-bright);
+}
+
+/* Sunday Best — cream paper, coral stamps, indigo ink ------------------------ */
+.story[data-theme='sunday-best'],
+.summary-page[data-theme='sunday-best'] {
+  --paper: #faf3ec;
+  --paper-bright: #fffbf6;
+  --paper-deep: #f1e4d7;
+  --ink: #1d1633;
+  --ink-soft: #362c4b;
+  --muted: #6b5e80;
+  --muted-light: #998cae;
+  --border: #e3d5ca;
+  --border-strong: #c6b4a5;
+  --indigo-950: #181033;
+  --indigo-900: #27194f;
+  --indigo-800: #342268;
+  --indigo-700: #493389;
+  --mint-400: #ef6a4c;
+  --mint-500: #d6543a;
+  --mint-300: #f79c86;
+  --mint-200: #fbd2c7;
+  --mint-100: #fdece6;
+  --gold-400: #f4c95d;
+  --gold-500: #e0a82a;
+  --gold-100: #fbf0d4;
+  --on-dark: #fbf5ec;
+  --on-dark-muted: #d5c8e2;
+  --line-dark: rgba(251, 245, 236, 0.24);
+  --line-dark-soft: rgba(251, 245, 236, 0.12);
+  --shadow-print-paper: 4px 4px 0 var(--paper-bright);
+}
+
+/* After Hours — graphite night, neon mint, cream type ------------------------ */
+.story[data-theme='after-hours'],
+.summary-page[data-theme='after-hours'] {
+  --paper: #f3f1ec;
+  --paper-bright: #fbfaf7;
+  --paper-deep: #e6e2da;
+  --ink: #151318;
+  --ink-soft: #302c36;
+  --muted: #6b6673;
+  --muted-light: #97929f;
+  --border: #dcd8d0;
+  --border-strong: #bbb5aa;
+  --indigo-950: #121114;
+  --indigo-900: #1f1d22;
+  --indigo-800: #2c2930;
+  --indigo-700: #3e3a45;
+  --mint-400: #5af5d0;
+  --mint-500: #2cd9b0;
+  --mint-300: #9bfbe6;
+  --mint-200: #d2fdf3;
+  --mint-100: #ecfefa;
+  --gold-400: #f4c95d;
+  --gold-500: #e0a82a;
+  --gold-100: #fbf0d2;
+  --on-dark: #f7f4ee;
+  --on-dark-muted: #c7c2ce;
+  --line-dark: rgba(247, 244, 238, 0.24);
+  --line-dark-soft: rgba(247, 244, 238, 0.12);
+  --shadow-print-paper: 4px 4px 0 var(--paper-bright);
+}

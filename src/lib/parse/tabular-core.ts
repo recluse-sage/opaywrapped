@@ -1,7 +1,7 @@
 import { detectDayFirst, parseFlexibleDateTime, parseTimeString } from '../dates';
 import { roundMoney } from '../money';
 import { cleanText, parseAmount } from './amounts';
-import type { ParseMetaHints, RawParseResult, RawTransaction, Direction } from '../types';
+import type { ParseMetaHints, RawParseResult, RawTransaction, Direction, SectionStatementSummary } from '../types';
 
 export interface TabularSheet {
   name: string;
@@ -116,6 +116,65 @@ function sectionFromSheetName(name: string): string {
   if (/(savings|owealth|target|fixed|flex|vault)/.test(lower)) return 'Savings Account';
   if (/(business|merchant|pos)/.test(lower)) return 'Business Account';
   return '';
+}
+
+type SummaryField = 'openingBalance' | 'closingBalance' | 'totalDebit' | 'totalCredit' | 'debitCount' | 'creditCount';
+
+const SUMMARY_KEYS: Record<string, SummaryField> = {
+  'opening balance': 'openingBalance',
+  'opening bal': 'openingBalance',
+  'closing balance': 'closingBalance',
+  'closing bal': 'closingBalance',
+  'total debit': 'totalDebit',
+  'total debits': 'totalDebit',
+  'total credit': 'totalCredit',
+  'total credits': 'totalCredit',
+  'debit count': 'debitCount',
+  'debits count': 'debitCount',
+  'credit count': 'creditCount',
+  'credits count': 'creditCount',
+};
+
+/** Read an OPay/bank summary block sitting above (or beside) the sheet header. */
+function extractSheetSummary(rows: unknown[][], headerRow: number, sectionName: string): SectionStatementSummary | null {
+  const draft: Partial<Record<SummaryField, number>> = {};
+  let found = false;
+  const limit = Math.min(rows.length, Math.max(headerRow, 12));
+  for (let r = 0; r < limit; r += 1) {
+    const row = rows[r] ?? [];
+    for (let c = 0; c < row.length; c += 1) {
+      const key = normalizeHeader(row[c]);
+      const field = SUMMARY_KEYS[key];
+      if (!field || draft[field] != null) continue;
+      let value: number | null = null;
+      // Value is normally in the next filled cell to the right on the same row.
+      for (let cc = c + 1; cc < Math.min(row.length, c + 6); cc += 1) {
+        if (!cleanText(row[cc])) continue;
+        value = parseAmount(row[cc]);
+        break;
+      }
+      // Some layouts put the value directly underneath the label.
+      if (value == null) {
+        for (let rr = r + 1; rr < Math.min(rows.length, r + 3); rr += 1) {
+          const cell = rows[rr]?.[c];
+          if (!cleanText(cell)) continue;
+          value = parseAmount(cell);
+          if (value != null) break;
+        }
+      }
+      if (value == null) continue;
+      draft[field] = field === 'debitCount' || field === 'creditCount' ? Math.round(value) : roundMoney(value);
+      found = true;
+    }
+  }
+  if (!found) return null;
+  const lower = sectionName.toLowerCase();
+  const kind = /(savings|owealth|target|fixed|flex|vault|deposit)/.test(lower)
+    ? 'savings'
+    : /(wallet|current|business|main|primary|personal|spend)/.test(lower)
+      ? 'wallet'
+      : 'other';
+  return { name: sectionName || 'Statement', kind, ...draft };
 }
 
 interface HeaderMapping {
@@ -297,6 +356,7 @@ export function parseTabularSheets(sheets: TabularSheet[], options: TabularParse
   const notes: string[] = [];
   const rowsOut: RawTransaction[] = [];
   const meta: ParseMetaHints = {};
+  const sections: SectionStatementSummary[] = [];
   let anyHeader = false;
   let sawSummarySection = false;
 
@@ -315,6 +375,10 @@ export function parseTabularSheets(sheets: TabularSheet[], options: TabularParse
     if (!meta.accountNumber && sheetMeta.accountNumber) meta.accountNumber = sheetMeta.accountNumber;
     if (!meta.generatedOn && sheetMeta.generatedOn) meta.generatedOn = sheetMeta.generatedOn;
     if (!meta.periodHint && sheetMeta.periodHint) meta.periodHint = sheetMeta.periodHint;
+    const namedSection = sectionFromSheetName(sheet.name);
+    const fallbackSection = namedSection || cleanText(sheet.name) || 'Statement';
+    const summary = extractSheetSummary(sheet.rows, header.rowIndex, namedSection || fallbackSection);
+    if (summary) sections.push(summary);
 
     const fields = header.fields;
     const getCell = (row: unknown[], col: number | undefined): unknown => (col == null ? undefined : row[col]);
@@ -327,7 +391,7 @@ export function parseTabularSheets(sheets: TabularSheet[], options: TabularParse
     }
     const dayFirst = detectDayFirst(dateStrings);
     const parseDate = makeConverter(options.excelSerial);
-    const sheetDefaultSection = sectionFromSheetName(sheet.name);
+    const sheetDefaultSection = namedSection || fallbackSection;
     let currentSection = sheetDefaultSection;
     let previousBalance: number | null = null;
     const pending: PendingRow[] = [];
@@ -395,7 +459,7 @@ export function parseTabularSheets(sheets: TabularSheet[], options: TabularParse
       const reference = cleanText(getCell(row, fields.reference)).replace(/\s+/g, '');
       const channel = cleanText(getCell(row, fields.channel));
       const accountCell = normalizeSectionName(getCell(row, fields.account));
-      const section = accountCell || currentSection || sectionFromSheetName(sheet.name) || '';
+      const section = accountCell || currentSection || sheetDefaultSection || '';
 
       const debitVal = parseAmount(getCell(row, fields.debit));
       const creditVal = parseAmount(getCell(row, fields.credit));
@@ -530,7 +594,7 @@ export function parseTabularSheets(sheets: TabularSheet[], options: TabularParse
 
   return {
     rows: rowsOut,
-    meta,
+    meta: { ...meta, ...(sections.length > 0 ? { sections } : {}) },
     rowsRead: totalRead,
     rowsSkipped: totalSkipped,
     skipReasons,

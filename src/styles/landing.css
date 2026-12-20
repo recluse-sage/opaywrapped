@@ -1076,6 +1076,165 @@
 
 /* Upload desk ------------------------------------------------------------ */
 
+/* Upload modal (desktop) / bottom drawer (phone) ------------------------- */
+
+.upload-modal {
+  width: min(1040px, calc(100vw - 36px));
+  max-width: none;
+  max-height: calc(100dvh - 36px);
+  margin: auto;
+  padding: 0;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-sm, 10px);
+  background: var(--paper-bright);
+  color: var(--ink);
+  box-shadow: 10px 10px 0 var(--mint-400);
+  overflow: hidden;
+  animation: upload-modal-in 280ms var(--ease-out-expo) both;
+}
+
+.upload-modal::backdrop {
+  background: rgba(8, 5, 24, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+@keyframes upload-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.upload-modal__body {
+  position: relative;
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 24px 28px 28px;
+  background: var(--paper-bright);
+}
+
+.upload-modal__handle {
+  display: none;
+}
+
+.upload-modal__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.upload-modal__bar .kicker {
+  margin: 0;
+}
+
+.upload-modal__close {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-xs);
+  background: var(--paper-bright);
+  color: var(--ink);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.upload-modal__close:hover {
+  background: var(--ink);
+  color: var(--paper-bright);
+}
+
+.upload-modal .upload-desk {
+  gap: clamp(28px, 4.6vw, 60px);
+}
+
+.upload-modal .upload-desk__intro .kicker {
+  display: none;
+}
+
+.upload-modal .upload-desk__title {
+  font-size: clamp(2rem, 3.3vw, 3.2rem);
+  margin-bottom: 16px;
+}
+
+.upload-modal .upload-desk__lead {
+  font-size: 1rem;
+  margin-bottom: 20px;
+}
+
+.upload-modal .upload-desk__facts {
+  margin-bottom: 22px;
+}
+
+@media (max-width: 720px) {
+  .upload-modal {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92dvh;
+    margin: auto 0 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -12px 34px rgba(8, 5, 24, 0.28);
+    animation: upload-drawer-in 300ms var(--ease-out-expo) both;
+  }
+
+  .upload-modal__body {
+    max-height: 92dvh;
+    padding: 12px 16px calc(22px + env(safe-area-inset-bottom));
+  }
+
+  .upload-modal__handle {
+    display: block;
+    width: 44px;
+    height: 5px;
+    margin: 0 auto 12px;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--ink) 28%, transparent);
+  }
+
+  .upload-modal__bar {
+    margin-bottom: 12px;
+  }
+
+  .upload-modal .upload-desk {
+    gap: 26px;
+  }
+
+  .upload-modal .upload-desk__title {
+    font-size: clamp(1.85rem, 8vw, 2.45rem);
+    max-width: 14ch;
+  }
+}
+
+@keyframes upload-drawer-in {
+  from {
+    opacity: 0.6;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .upload-modal {
+    animation: none;
+  }
+}
+
 /* Bright desk spread between the indigo how band and the butter chapters band. The ink rule
    between desk and chapters belongs to the chapters band, so there is no bottom border here. */
 .upload-section {

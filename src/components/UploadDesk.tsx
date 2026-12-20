@@ -12,11 +12,12 @@ interface UploadDeskProps {
   hasSession: boolean;
   sessionFileName?: string;
   onResume: () => void;
+  inOverlay?: boolean;
 }
 
 const ACCEPT = '.pdf,.xlsx,.xls,.csv,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel';
 
-export function UploadDesk({ onFile, onDemo, error, onDismissError, hasSession, sessionFileName, onResume }: UploadDeskProps) {
+export function UploadDesk({ onFile, onDemo, error, onDismissError, hasSession, sessionFileName, onResume, inOverlay = false }: UploadDeskProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   const dragDepth = useRef(0);
@@ -27,13 +28,15 @@ export function UploadDesk({ onFile, onDemo, error, onDismissError, hasSession, 
 
   useEffect(() => {
     if (!error) return;
-    document.getElementById('upload')?.scrollIntoView({
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-      block: 'start',
-    });
+    if (!inOverlay) {
+      document.getElementById('upload')?.scrollIntoView({
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    }
     const timer = window.setTimeout(() => errorRef.current?.focus({ preventScroll: true }), 320);
     return () => window.clearTimeout(timer);
-  }, [error]);
+  }, [error, inOverlay]);
 
   const choose = () => inputRef.current?.click();
 

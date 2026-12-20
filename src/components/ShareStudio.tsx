@@ -237,7 +237,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
       setStatus(`Recap video downloaded again (${video.fileName}).`);
       return;
     }
-    if (!music.trackId) {
+    if (!music.track) {
       setVideo({ phase: 'error', percent: 0, label: '', error: 'Pick a theme track for your video first.' });
       return;
     }
@@ -265,7 +265,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
         analysis,
         options,
         format: videoFormat,
-        musicTrackId: music.trackId,
+        musicTrack: music.track,
         canvas,
         signal: controller.signal,
         onProgress: (progress) => {
@@ -833,9 +833,9 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
                     </p>
                     <span className="mono-label studio-count">30s preview</span>
                   </div>
-                  {!music.trackId ? (
+                  {!music.track ? (
                     <p className="studio-music-helper">
-                      <Icon name="music" size={15} /> Pick a track to give your video sound — tap one to preview it.
+                      <Icon name="music" size={15} /> Pick a track to give your video sound — tap one to preview it, or search Deezer.
                     </p>
                   ) : (
                     <p className="studio-music-picked">
@@ -893,7 +893,7 @@ export function ShareStudio({ initialSlide, initialMode = 'card', statement, ana
                     type="button"
                     className="btn btn--primary btn--large studio-recap-btn studio-actions__main"
                     onClick={() => void handleVideo()}
-                    disabled={videoBusy || !videoSupported || !music.trackId}
+                    disabled={videoBusy || !videoSupported || !music.track}
                   >
                     <Icon name="video" size={20} />
                     {video.phase === 'preparing'

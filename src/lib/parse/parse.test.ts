@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as legacyPdf from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { parseCsvText } from './csv';
+import { parseTabularSheets } from './tabular-core';
 import { parseExcelBuffer } from './excel';
 import { validateFileBasics, ParseFailure, formatFromFileName } from './index';
 import { parsePdfLayout, type PdfPageInput } from './pdf-layout';
@@ -353,5 +354,33 @@ describe('validation reports', () => {
     const statement = finalizeStatement(parsed, { fileName: 'only-internal.csv', format: 'csv' });
     expect(statement.external).toHaveLength(0);
     expect(statement.validation.internalPairs).toBe(1);
+  });
+
+  it('reconciles OPay-style summary blocks and balance-neutral memo rows', () => {
+    const parsed = parseTabularSheets([
+      {
+        name: 'Savings Account Transactions',
+        rows: [
+          ['Account Name', 'Test Saver', 'Account Number', '0123456789'],
+          ['Opening Balance', '₦0.00', 'Total Debit', '₦80.00', 'Debit Count', '3.0'],
+          ['Closing Balance', '₦90.00', 'Total Credit', '₦120.00', 'Credit Count', '2.0'],
+          [],
+          ['Trans. Date', 'Value Date', 'Description', 'Debit(₦)', 'Credit(₦)', 'Balance After(₦)', 'Channel', 'Transaction Reference'],
+          ['01 Jan 2026 10:00:00', '01 Jan 2026', 'Spend & Save Withdrawal', '50.00', '--', '--', 'Mobile', 'MEMO1'],
+          ['01 Jan 2026 10:00:01', '01 Jan 2026', 'OWealth Deposit(from Spend & Save)', '--', '50.00', '50.00', 'Mobile', 'DEP1'],
+          ['02 Jan 2026 10:00:00', '02 Jan 2026', 'Transfer to Shop', '20.00', '--', '30.00', 'Mobile', 'OUT1'],
+          ['03 Jan 2026 10:00:00', '03 Jan 2026', 'Transfer from Client', '--', '70.00', '100.00', 'Mobile', 'IN1'],
+          ['04 Jan 2026 10:00:00', '04 Jan 2026', 'Transfer to Shop', '10.00', '--', '90.00', 'Mobile', 'OUT2'],
+        ],
+      },
+    ]);
+    const statement = finalizeStatement(parsed, { fileName: 'summary.xlsx', format: 'xlsx' });
+    expect(parsed.meta.sections).toHaveLength(1);
+    expect(parsed.meta.sections?.[0]).toMatchObject({ name: 'Savings Account', openingBalance: 0, closingBalance: 90, totalDebit: 80, totalCredit: 120, debitCount: 3, creditCount: 2 });
+    expect(statement.validation.status).toBe('reconciled');
+    expect(statement.validation.balanceDelta).toBe(0);
+    expect(statement.validation.computedNet).toBe(90);
+    expect(statement.external).toHaveLength(4);
+    expect(statement.external.map((tx) => tx.description)).not.toContain('Spend & Save Withdrawal');
   });
 });

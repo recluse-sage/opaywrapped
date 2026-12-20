@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react';
+import type { MouseEvent as ReactMouseEvent } from 'react';
 import { BrandLockup, AuthorCredit, OPayLogo } from './Brand';
 import { Asterisk, Icon } from './Icon';
 import { Reveal } from './Motion';
@@ -121,6 +123,40 @@ function FeatureCoins() {
 }
 
 export function Landing({ onFile, onDemo, uploadError, onDismissError, hasSession, sessionFileName, onResume }: LandingProps) {
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const uploadDialogRef = useRef<HTMLDialogElement>(null);
+
+  const openUpload = () => {
+    onDismissError();
+    setUploadOpen(true);
+  };
+
+  const closeUpload = () => {
+    setUploadOpen(false);
+    onDismissError();
+  };
+
+  useEffect(() => {
+    if (!uploadOpen) return undefined;
+    const dialog = uploadDialogRef.current;
+    if (!dialog) return undefined;
+    if (!dialog.open) dialog.showModal();
+    const previousOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.documentElement.style.overflow = previousOverflow;
+    };
+  }, [uploadOpen]);
+
+  const onUploadDialogClick = (event: ReactMouseEvent<HTMLDialogElement>) => {
+    const dialog = uploadDialogRef.current;
+    if (!dialog || event.target !== dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    const outside =
+      event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+    if (outside) closeUpload();
+  };
+
   return (
     <div className="landing">
       <a className="skip-link" href="#main">
@@ -138,11 +174,11 @@ export function Landing({ onFile, onDemo, uploadError, onDismissError, hasSessio
                 Resume Wrapped <Icon name="arrow-right" size={18} />
               </button>
             ) : (
-              <a className="btn btn--primary btn--small header-cta" href="#upload">
+              <button type="button" className="btn btn--primary btn--small header-cta" onClick={openUpload} aria-haspopup="dialog">
                 <span className="header-cta__full">Start my Wrapped</span>
                 <span className="header-cta__short">Start</span>
                 <Icon name="arrow-right" size={18} />
-              </a>
+              </button>
             )}
           </div>
         </div>
@@ -165,9 +201,9 @@ export function Landing({ onFile, onDemo, uploadError, onDismissError, hasSessio
               </p>
 
               <div className="hero__actions">
-                <a className="btn btn--primary btn--large" href="#upload">
+                <button type="button" className="btn btn--primary btn--large" onClick={openUpload} aria-haspopup="dialog">
                   Start my Wrapped <Icon name="arrow-right" size={22} />
-                </a>
+                </button>
                 <button type="button" className="btn btn--ghost btn--large" onClick={onDemo}>
                   <Icon name="play" size={18} /> Try the sample demo
                 </button>
@@ -298,9 +334,9 @@ export function Landing({ onFile, onDemo, uploadError, onDismissError, hasSessio
               </ol>
 
               <div className="how__actions">
-                <a className="btn btn--mint btn--large" href="#upload">
+                <button type="button" className="btn btn--mint btn--large" onClick={openUpload} aria-haspopup="dialog">
                   Choose a statement <Icon name="arrow-up-right" size={20} />
-                </a>
+                </button>
                 <button type="button" className="btn btn--outline-light btn--large" onClick={onDemo}>
                   <Icon name="play" size={17} /> Try the sample demo
                 </button>
@@ -604,7 +640,15 @@ export function Landing({ onFile, onDemo, uploadError, onDismissError, hasSessio
             <nav className="site-footer__nav" aria-label="Footer">
               <a href="#chapters">The chapters</a>
               <a href="#how-it-works">How it works</a>
-              <a href="#upload">Start my Wrapped</a>
+              <a
+                href="#upload"
+                onClick={(event) => {
+                  event.preventDefault();
+                  openUpload();
+                }}
+              >
+                Start my Wrapped
+              </a>
               <a href="#privacy">Privacy &amp; data</a>
             </nav>
           </div>
@@ -620,6 +664,44 @@ export function Landing({ onFile, onDemo, uploadError, onDismissError, hasSessio
           </div>
         </div>
       </footer>
+
+      {uploadOpen ? (
+        <dialog
+          ref={uploadDialogRef}
+          className="upload-modal"
+          aria-labelledby="upload-modal-title"
+          onClick={onUploadDialogClick}
+          onClose={closeUpload}
+        >
+          <div className="upload-modal__body">
+            <span className="upload-modal__handle" aria-hidden="true" />
+            <div className="upload-modal__bar">
+              <p className="kicker kicker--ink" id="upload-modal-title">
+                Start your Wrapped
+              </p>
+              <button
+                type="button"
+                className="upload-modal__close"
+                onClick={closeUpload}
+                aria-label="Close upload dialog"
+                title="Close"
+              >
+                <Icon name="close" size={20} />
+              </button>
+            </div>
+            <UploadDesk
+              onFile={onFile}
+              onDemo={onDemo}
+              error={uploadError}
+              onDismissError={onDismissError}
+              hasSession={hasSession}
+              sessionFileName={sessionFileName}
+              onResume={onResume}
+              inOverlay
+            />
+          </div>
+        </dialog>
+      ) : null}
     </div>
   );
 }

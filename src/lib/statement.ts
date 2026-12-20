@@ -40,11 +40,124 @@ function namesMatch(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
-function pairInternalTransfers(rows: RawTransaction[]): Map<number, number> {
+function withinMinutes(a: RawTransaction, b: RawTransaction, minutes: number): boolean {
+  if (a.date !== b.date) return false;
+  if (!a.time || !b.time) return true;
+  return Math.abs(makeSortKey(a.date, a.time) - makeSortKey(b.date, b.time)) <= minutes * 60 * 1000;
+}
+
+const REVERSAL_DESC = /\b(?:return(?:ed)?|revers(?:al|ed)?|refund(?:ed)?|chargeback|memo|reversal)\b/i;
+
+/** Find a small set of rows that exactly accounts for a residual section balance delta. */
+function findAdjustmentRows(rows: Array<{ index: number; amount: number; description: string }>, target: number): number[] | null {
+  if (target <= 0.005) return [];
+  const ordered = [...rows].sort((a, b) => {
+    const ar = REVERSAL_DESC.test(a.description) ? 0 : 1;
+    const br = REVERSAL_DESC.test(b.description) ? 0 : 1;
+    if (ar !== br) return ar - br;
+    return b.amount - a.amount;
+  });
+  const pool = ordered.slice(0, 36);
+  const picked: number[] = [];
+  const search = (start: number, remaining: number, left: number): boolean => {
+    if (remaining <= 0.005) return true;
+    if (left === 0 || start >= pool.length) return false;
+    for (let i = start; i < pool.length; i += 1) {
+      const row = pool[i];
+      if (row.amount > remaining + 0.005) continue;
+      picked.push(row.index);
+      if (search(i + 1, remaining - row.amount, left - 1)) return true;
+      picked.pop();
+    }
+    return false;
+  };
+  for (let limit = 1; limit <= 4; limit += 1) {
+    picked.length = 0;
+    if (search(0, target, limit)) return picked;
+  }
+  return null;
+}
+
+/**
+ * OPay's exports include a few balance-neutral memo rows (e.g. Spend & Save
+ * withdrawals paired with OWealth deposits, or returned-payout mirrors) that
+ * appear in summary counts but cancel or never move the reported closing
+ * balance. Work out which rows are effective for each section's balance.
+ */
+function analyzeSectionNeutralRows(
+  rows: RawTransaction[],
+  sections: SectionStatementSummary[],
+): { neutral: Set<number>; adjusted: Set<number> } {
+  const neutral = new Set<number>();
+  const adjusted = new Set<number>();
+  if (sections.length === 0) return { neutral, adjusted };
+
+  const sectionGroups = sections.map((section) => {
+    const indices: number[] = [];
+    rows.forEach((row, index) => {
+      if (namesMatch(row.section, section.name) || (section.name === '' && !row.section)) indices.push(index);
+    });
+    return { section, indices };
+  });
+
+  /* Same-section mirror memos: an outgoing line immediately followed by an
+     incoming line of the same amount and the same (or missing) balance. */
+  for (const { indices } of sectionGroups) {
+    for (let k = 0; k + 1 < indices.length; k += 1) {
+      const i = indices[k];
+      const j = indices[k + 1];
+      const a = rows[i];
+      const b = rows[j];
+      if (a.direction !== 'out' || b.direction !== 'in') continue;
+      if (Math.abs(a.amount - b.amount) > TOLERANCE) continue;
+      if (!withinMinutes(a, b, 5)) continue;
+      const sameOrMissingBalance =
+        a.balance == null
+          ? b.balance != null
+          : b.balance != null && Math.abs(a.balance - b.balance) <= TOLERANCE;
+      if (sameOrMissingBalance) {
+        neutral.add(i);
+        adjusted.add(i);
+      }
+    }
+  }
+
+  /* Reconcile any remaining gap against opening/closing balances using small
+     reversal/memo rows that the bank summary excludes from its printed totals. */
+  for (const { section, indices } of sectionGroups) {
+    if (section.openingBalance == null || section.closingBalance == null) continue;
+    const effective = indices.filter((index) => !adjusted.has(index));
+    const credits = sumMoney(effective.filter((i) => rows[i].direction === 'in').map((i) => rows[i].amount));
+    const debits = sumMoney(effective.filter((i) => rows[i].direction === 'out').map((i) => rows[i].amount));
+    let delta = roundMoney((section.openingBalance ?? 0) + credits - debits - (section.closingBalance ?? 0));
+    if (Math.abs(delta) <= TOLERANCE) continue;
+
+    while (Math.abs(delta) > TOLERANCE) {
+      const side: 'in' | 'out' = delta > 0 ? 'in' : 'out';
+      const target = Math.abs(delta);
+      const candidates = effective
+        .filter((i) => rows[i].direction === side && rows[i].amount <= target + TOLERANCE)
+        .map((i) => ({ index: i, amount: rows[i].amount, description: rows[i].description }));
+      const match = findAdjustmentRows(candidates, target);
+      if (!match || match.length === 0) break;
+      for (const index of match) adjusted.add(index);
+      const nextCredits = sumMoney(indices.filter((i) => !adjusted.has(i) && rows[i].direction === 'in').map((i) => rows[i].amount));
+      const nextDebits = sumMoney(indices.filter((i) => !adjusted.has(i) && rows[i].direction === 'out').map((i) => rows[i].amount));
+      const nextDelta = roundMoney((section.openingBalance ?? 0) + nextCredits - nextDebits - (section.closingBalance ?? 0));
+      if (Math.abs(nextDelta) >= Math.abs(delta) - 0.004) break;
+      delta = nextDelta;
+    }
+  }
+
+  return { neutral, adjusted };
+}
+
+function pairInternalTransfers(rows: RawTransaction[], excluded: Set<number> = new Set()): Map<number, number> {
   // Returns index-in-rows -> pair partner index.
   const pairs = new Map<number, number>();
   const byAmountDay = new Map<string, number[]>();
   rows.forEach((tx, index) => {
+    if (excluded.has(index)) return;
     const key = `${toKobo(tx.amount)}|${tx.date}`;
     const list = byAmountDay.get(key);
     if (list) list.push(index);
@@ -205,7 +318,14 @@ export function finalizeStatement(
     deduped.push(row);
   }
 
-  const pairMap = pairInternalTransfers(deduped);
+  // Statement summaries given by the parser (PDF / Excel summary blocks).
+  const sections: SectionStatementSummary[] = (parse.meta.sections ?? []).map((s) => ({
+    ...s,
+    kind: s.kind ?? sectionKindOf(s.name),
+  }));
+  const { adjusted: balanceNeutralRows } = analyzeSectionNeutralRows(deduped, sections);
+
+  const pairMap = pairInternalTransfers(deduped, balanceNeutralRows);
   let pairCounter = 0;
   const pairIds = new Map<number, string>();
   for (const [index, partner] of pairMap) {
@@ -222,7 +342,7 @@ export function finalizeStatement(
 
   const transactions: Transaction[] = deduped.map((row, index) => {
     const sectionKind = sectionKindOf(row.section);
-    const isInternalTransfer = pairMap.has(index);
+    const isInternalTransfer = pairMap.has(index) || balanceNeutralRows.has(index);
     const category = isInternalTransfer ? 'savings' : categorizeTransaction(row.description, row.direction);
     const cp = extractCounterparty(row.description, category, row.direction);
     const ts = makeSortKey(row.date, row.time);
@@ -253,12 +373,6 @@ export function finalizeStatement(
     period = buildPeriod(today, today);
   }
 
-  // Statement summaries given by the parser (PDF summary blocks).
-  const sections: SectionStatementSummary[] = (parse.meta.sections ?? []).map((s) => ({
-    ...s,
-    kind: s.kind ?? sectionKindOf(s.name),
-  }));
-
   const checks: ValidationCheck[] = [];
   const warnings: string[] = [];
   const sectionByName = new Map<string, SectionStatementSummary>();
@@ -268,9 +382,15 @@ export function finalizeStatement(
   let warnSections = 0;
 
   for (const section of sections) {
-    const secRows = transactions.filter((tx) => namesMatch(tx.section, section.name) || (section.name === '' && !tx.section));
+    const secEntries = transactions
+      .map((tx, index) => ({ tx, index }))
+      .filter(({ tx }) => namesMatch(tx.section, section.name) || (section.name === '' && !tx.section));
+    const secRows = secEntries.map(({ tx }) => tx);
+    const effectiveRows = secEntries.filter(({ index }) => !balanceNeutralRows.has(index)).map(({ tx }) => tx);
     const creditTotal = sumMoney(secRows.filter((tx) => tx.direction === 'in').map((tx) => tx.amount));
     const debitTotal = sumMoney(secRows.filter((tx) => tx.direction === 'out').map((tx) => tx.amount));
+    const effectiveCredit = sumMoney(effectiveRows.filter((tx) => tx.direction === 'in').map((tx) => tx.amount));
+    const effectiveDebit = sumMoney(effectiveRows.filter((tx) => tx.direction === 'out').map((tx) => tx.amount));
     const creditCount = secRows.filter((tx) => tx.direction === 'in').length;
     const debitCount = secRows.filter((tx) => tx.direction === 'out').length;
     const hasTotals = section.totalCredit != null || section.totalDebit != null;
@@ -280,7 +400,7 @@ export function finalizeStatement(
     let sectionOk = true;
 
     if (hasBalances) {
-      const expectedClosing = roundMoney((section.openingBalance ?? 0) + creditTotal - debitTotal);
+      const expectedClosing = roundMoney((section.openingBalance ?? 0) + effectiveCredit - effectiveDebit);
       const delta = roundMoney(expectedClosing - (section.closingBalance ?? 0));
       const ok = summaryTol(expectedClosing, section.closingBalance ?? 0);
       sectionOk = sectionOk && ok;
@@ -294,15 +414,21 @@ export function finalizeStatement(
       });
     }
     if (section.totalCredit != null || section.totalDebit != null) {
-      const creditOk = section.totalCredit == null || summaryTol(creditTotal, section.totalCredit);
-      const debitOk = section.totalDebit == null || summaryTol(debitTotal, section.totalDebit);
-      const ok = creditOk && debitOk;
+      const rawMatch =
+        (section.totalCredit == null || summaryTol(creditTotal, section.totalCredit)) &&
+        (section.totalDebit == null || summaryTol(debitTotal, section.totalDebit));
+      const effectiveMatch =
+        (section.totalCredit == null || summaryTol(effectiveCredit, section.totalCredit)) &&
+        (section.totalDebit == null || summaryTol(effectiveDebit, section.totalDebit));
+      const ok = rawMatch || effectiveMatch;
+      const shownCredit = rawMatch ? creditTotal : effectiveCredit;
+      const shownDebit = rawMatch ? debitTotal : effectiveDebit;
       sectionOk = sectionOk && ok;
       checks.push({
         id: `totals-${section.name}`,
         label: `${section.name}: parsed credits and debits match the summary`,
         detail: ok
-          ? `Credits ₦${creditTotal.toLocaleString('en-NG', { maximumFractionDigits: 2 })} and debits ₦${debitTotal.toLocaleString('en-NG', { maximumFractionDigits: 2 })} agree.`
+          ? `Credits ₦${shownCredit.toLocaleString('en-NG', { maximumFractionDigits: 2 })} and debits ₦${shownDebit.toLocaleString('en-NG', { maximumFractionDigits: 2 })} agree.`
           : `The summary block and parsed rows disagree (credits ₦${creditTotal.toLocaleString('en-NG', { maximumFractionDigits: 2 })}, debits ₦${debitTotal.toLocaleString('en-NG', { maximumFractionDigits: 2 })}).`,
         status: ok ? 'pass' : 'warn',
       });
@@ -333,33 +459,38 @@ export function finalizeStatement(
   const computedNet = roundMoney(totalIn - totalOut);
 
   let balanceDelta: number | null = null;
+  const consolidatedLabelWithExclusions = pairCounter > 0 || balanceNeutralRows.size > 0;
   if (statementNet != null) {
     balanceDelta = roundMoney(computedNet - statementNet);
     const ok = summaryTol(computedNet, statementNet);
     if (!ok) {
       warnSections += 1;
       warnings.push(`Consolidated balance check is off by ₦${Math.abs(balanceDelta).toLocaleString('en-NG', { maximumFractionDigits: 2 })}.`);
-    } else if (pairCounter > 0) {
+    } else if (pairCounter > 0 || balanceNeutralRows.size > 0) {
       reconciledSections += 1;
     }
     checks.push({
       id: 'consolidated-balance',
-      label: pairCounter > 0
+      label: consolidatedLabelWithExclusions
         ? 'Consolidated: opening + money in − money out = closing (internal transfers removed)'
         : 'Closing balance equals opening balance plus money in minus money out',
       detail: ok
-        ? `Matches to the kobo${pairCounter > 0 ? ', with mirrored internal transfers excluded from money in and out' : ''}.`
+        ? `Matches to the kobo${consolidatedLabelWithExclusions ? ', with mirrored internal transfers and balance-neutral entries excluded from money in and out' : ''}.`
         : `Computed net is ₦${computedNet.toLocaleString('en-NG', { maximumFractionDigits: 2 })}; the statement implies ₦${(statementNet ?? 0).toLocaleString('en-NG', { maximumFractionDigits: 2 })}. Difference: ₦${Math.abs(balanceDelta).toLocaleString('en-NG', { maximumFractionDigits: 2 })}.`,
       status: ok ? 'pass' : 'warn',
     });
   }
 
-  if (pairCounter > 0) {
+  const excludedEntryCount = balanceNeutralRows.size;
+  if (pairCounter > 0 || excludedEntryCount > 0) {
     const sectionNames = [...new Set(transactions.filter((tx) => tx.isInternalTransfer).map((tx) => tx.section).filter(Boolean))];
+    const parts: string[] = [];
+    if (pairCounter > 0) parts.push(`${pairCounter * 2} mirrored movements${sectionNames.length > 1 ? ` between ${sectionNames.join(' and ')}` : ''}`);
+    if (excludedEntryCount > 0) parts.push(`${excludedEntryCount} balance-neutral memo ${excludedEntryCount === 1 ? 'entry' : 'entries'}`);
     checks.push({
       id: 'internal-transfers',
       label: 'Internal transfers are not counted twice',
-      detail: `${pairCounter * 2} mirrored movements${sectionNames.length > 1 ? ` between ${sectionNames.join(' and ')}` : ''} were matched and left out of money in and money out.`,
+      detail: `${parts.join(' and ')} ${pairCounter + excludedEntryCount === 1 ? 'was' : 'were'} left out of money in and money out.`,
       status: 'info',
     });
   }

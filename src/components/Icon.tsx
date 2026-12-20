@@ -15,6 +15,7 @@ export type IconName =
   | 'close'
   | 'share'
   | 'copy'
+  | 'search'
   | 'eye'
   | 'eye-off'
   | 'file'
@@ -95,6 +96,12 @@ const ICONS: Record<Exclude<IconName, 'card'>, ReactNode> = {
     <>
       <rect x="8" y="8" width="12" height="12" />
       <path d="M16 8V4H4v12h4" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.6-3.6" />
     </>
   ),
   eye: (

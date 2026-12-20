@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getTrack, isTrackId, MUSIC_TRACKS } from './music';
+import { getTrack, isMusicTrack, isTrackId, MUSIC_TRACKS, normalizeTrack } from './music';
 
 describe('theme music catalogue', () => {
   it('offers five real, distinct tracks with Deezer preview ids', () => {
@@ -21,5 +21,15 @@ describe('theme music catalogue', () => {
     expect(isTrackId(null)).toBe(false);
     expect(getTrack('rush')?.artist).toBe('Ayra Starr');
     expect(getTrack(null)).toBeUndefined();
+  });
+
+  it('accepts searched Deezer tracks and folds matching curated results back onto curated ids', () => {
+    const searched = { id: 'deezer-4242', title: 'Some Song', artist: 'Some Artist', deezerId: 4242 };
+    expect(isMusicTrack(searched)).toBe(true);
+    expect(isMusicTrack({ id: 'x', title: 'x', artist: 'x', deezerId: 0 })).toBe(false);
+    expect(isMusicTrack(null)).toBe(false);
+    const rush = MUSIC_TRACKS.find((track) => track.id === 'rush')!;
+    expect(normalizeTrack({ id: 'deezer-999', title: 'Rush', artist: 'Ayra Starr', deezerId: rush.deezerId })).toEqual(rush);
+    expect(normalizeTrack(searched)).toEqual(searched);
   });
 });

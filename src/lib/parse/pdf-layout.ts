@@ -58,11 +58,6 @@ interface HeaderDraft {
   tokens: HeaderToken[];
 }
 
-interface HeaderRegion extends HeaderDraft {
-  section: string;
-  lines: Line[];
-}
-
 const SECTION_HEADING = /^(?:wallet|savings|business|owealth|current|primary|personal|fixed|target|flex|deposit|main)\b[^|]{0,40}\baccount$|^(?:wallet|savings|owealth|target savings|fixed savings|flex savings)$/i;
 const BOUNDARY_PATTERN = /^(?:opening balance|closing balance|total debit|total credit|debit count|credit count|period\b|statement period|generated\b|statement generated|page \d+\b|account statement\b)/i;
 
@@ -350,115 +345,34 @@ function parseDateColumnRows(items: PdfTextItem[], dateCol: PdfColumn, columns: 
   return result;
 }
 
-function symmetryCost(items: PdfTextItem[], centerY: number): number {
-  if (items.length === 0) return 0;
-  let sum = 0;
-  for (const item of items) sum += item.y;
-  const mean = sum / items.length;
-  return Math.abs(mean - centerY);
-}
-
 /**
  * Split a column's text lines into transaction rows.
  *
- * OPay PDFs vertically centre wrapped cells on the transaction's date line. Lines
- * between two date rows are therefore either the trailing wrap of the earlier
- * transaction or the leading wrap of the next one. A small dynamic program finds
- * the split that keeps every row's cell closest to symmetric around its date.
+ * OPay PDFs vertically centre wrapped cells on the transaction's date line, and
+ * the row pitch expands to fit wrapped descriptions. Each line in a column can
+ * therefore be assigned to the nearest date-row centre; no cross-row optimiser
+ * is needed (and an empty-line preference would otherwise starve 2–3 line cells).
  */
 function assignColumnItems(rows: Array<{ y: number }>, items: PdfTextItem[], lineTol: number): PdfTextItem[][] {
   const n = rows.length;
   if (n === 0) return [];
-  const on: PdfTextItem[][] = Array.from({ length: n }, () => []);
-  const remaining: PdfTextItem[] = [];
-  for (const item of items) {
-    let matched = -1;
-    for (let r = 0; r < n; r += 1) {
-      if (Math.abs(item.y - rows[r].y) <= lineTol) {
-        matched = r;
-        break;
-      }
-    }
-    if (matched >= 0) on[matched].push(item);
-    else remaining.push(item);
-  }
-  const above: PdfTextItem[] = [];
-  const below: PdfTextItem[] = [];
-  const gaps: PdfTextItem[][] = Array.from({ length: Math.max(0, n - 1) }, () => []);
-  for (const item of remaining) {
-    if (item.y > rows[0].y) {
-      above.push(item);
-      continue;
-    }
-    if (item.y < rows[n - 1].y) {
-      below.push(item);
-      continue;
-    }
-    for (let g = 0; g < n - 1; g += 1) {
-      if (item.y < rows[g].y && item.y > rows[g + 1].y) {
-        gaps[g].push(item);
-        break;
-      }
-    }
-  }
-  for (const gap of gaps) gap.sort((a, b) => b.y - a.y || a.x - b.x);
-
-  if (n === 1) {
-    return [[...above, ...on[0], ...below]];
-  }
-
-  const gapCount = n - 1;
-  const optionCounts = gaps.map((g) => g.length + 1);
-  // dp[g][t] = best cost up to row g, where t items of gap g trail row g.
-  const dp: number[][] = Array.from({ length: gapCount }, (_, g) => new Array<number>(optionCounts[g]).fill(Infinity));
-  const parent: number[][] = Array.from({ length: gapCount }, (_, g) => new Array<number>(optionCounts[g]).fill(-1));
-
-  for (let t = 0; t < optionCounts[0]; t += 1) {
-    const rowItems = [...above, ...on[0], ...gaps[0].slice(0, t)];
-    dp[0][t] = symmetryCost(rowItems, rows[0].y);
-  }
-  for (let g = 1; g < gapCount; g += 1) {
-    for (let t = 0; t < optionCounts[g]; t += 1) {
-      let best = Infinity;
-      let bestPrev = -1;
-      for (let prev = 0; prev < optionCounts[g - 1]; prev += 1) {
-        const base = dp[g - 1][prev];
-        if (!Number.isFinite(base)) continue;
-        const rowItems = [...gaps[g - 1].slice(prev), ...on[g], ...gaps[g].slice(0, t)];
-        const cost = base + symmetryCost(rowItems, rows[g].y);
-        if (cost < best) {
-          best = cost;
-          bestPrev = prev;
-        }
-      }
-      dp[g][t] = best;
-      parent[g][t] = bestPrev;
-    }
-  }
-  // Final row has no following gap: its trailing lines are everything below the last date row.
-  let bestTotal = Infinity;
-  let bestLast = 0;
-  for (let t = 0; t < optionCounts[gapCount - 1]; t += 1) {
-    const base = dp[gapCount - 1][t];
-    if (!Number.isFinite(base)) continue;
-    const rowItems = [...gaps[gapCount - 1].slice(t), ...on[n - 1], ...below];
-    const total = base + symmetryCost(rowItems, rows[n - 1].y);
-    if (total < bestTotal) {
-      bestTotal = total;
-      bestLast = t;
-    }
-  }
-  const choices = new Array<number>(gapCount).fill(0);
-  choices[gapCount - 1] = bestLast;
-  for (let g = gapCount - 1; g > 0; g -= 1) {
-    choices[g - 1] = parent[g][choices[g]];
-  }
   const assigned: PdfTextItem[][] = Array.from({ length: n }, () => []);
-  assigned[0].push(...above, ...on[0], ...gaps[0].slice(0, choices[0]));
-  for (let g = 1; g < gapCount; g += 1) {
-    assigned[g].push(...gaps[g - 1].slice(choices[g - 1]), ...on[g], ...gaps[g].slice(0, choices[g]));
+  for (const item of items) {
+    let best = 0;
+    let bestDistance = Infinity;
+    for (let r = 0; r < n; r += 1) {
+      const distance = Math.abs(item.y - rows[r].y);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = r;
+      }
+      if (distance <= lineTol) {
+        best = r;
+        break;
+      }
+    }
+    assigned[best].push(item);
   }
-  assigned[n - 1].push(...gaps[gapCount - 1].slice(choices[gapCount - 1]), ...on[n - 1], ...below);
   return assigned;
 }
 
@@ -483,18 +397,18 @@ function descriptionDirection(description: string): Direction | null {
   return null;
 }
 
-function parseHeaderRegion(
-  header: HeaderRegion,
+function parseTableItems(
+  regionItemsInput: PdfTextItem[],
+  columns: PdfColumn[],
+  section: string,
   pageHeight: number,
-): { rows: RawTransaction[]; rowsRead: number; skipped: Map<string, number>; sourceCounter: { value: number } } {
+  sourceCounter: { value: number },
+): { rows: RawTransaction[]; rowsRead: number; skipped: Map<string, number> } {
   const lineTol = Math.max(2.2, pageHeight * 0.0032);
-  const regionItems = header.lines
-    .filter((line) => line.y < header.topBoundary && line.y > header.bottomBoundary)
-    .flatMap((line) => line.items)
-    .filter((it) => cleanText(it.str));
+  const regionItems = regionItemsInput.filter((it) => cleanText(it.str));
 
-  const textColumns = header.columns.filter((c) => c.key !== 'date' && c.key !== 'date2');
-  const dateColumns = header.columns.filter((c) => c.key === 'date' || c.key === 'date2');
+  const textColumns = columns.filter((c) => c.key !== 'date' && c.key !== 'date2');
+  const dateColumns = columns.filter((c) => c.key === 'date' || c.key === 'date2');
   const itemsByColumn = new Map<ColumnKey, PdfTextItem[]>();
   for (const col of textColumns) itemsByColumn.set(col.key, []);
 
@@ -502,12 +416,12 @@ function parseHeaderRegion(
   let dateRows: Array<{ y: number; date: string; time: string | null }> = [];
   const primaryDateCol = dateColumns.find((c) => c.key === 'date');
   if (primaryDateCol) {
-    dateRows = parseDateColumnRows(regionItems, primaryDateCol, header.columns, lineTol);
+    dateRows = parseDateColumnRows(regionItems, primaryDateCol, columns, lineTol);
   }
   if (dateRows.length === 0) {
     for (const col of dateColumns) {
       if (col === primaryDateCol) continue;
-      const rows = parseDateColumnRows(regionItems, col, header.columns, lineTol);
+      const rows = parseDateColumnRows(regionItems, col, columns, lineTol);
       if (rows.length > 0) {
         dateRows = rows;
         break;
@@ -517,12 +431,11 @@ function parseHeaderRegion(
 
   const skipped = new Map<string, number>();
   const rows: RawTransaction[] = [];
-  const sourceCounter = { value: 0 };
-  if (dateRows.length === 0) return { rows, rowsRead: 0, skipped, sourceCounter };
+  if (dateRows.length === 0) return { rows, rowsRead: 0, skipped };
 
   // Assign text-column items to columns by x, then split wrapped lines into rows.
   for (const item of regionItems) {
-    const col = assignColumn(item.x, header.columns);
+    const col = assignColumn(item.x, columns);
     if (!col || col.key === 'date' || col.key === 'date2') continue;
     const bucket = itemsByColumn.get(col.key);
     if (bucket) bucket.push(item);
@@ -546,7 +459,7 @@ function parseHeaderRegion(
       skipped.set('no description', (skipped.get('no description') ?? 0) + 1);
       continue;
     }
-    const hasDebitCreditCols = header.columns.some((c) => c.key === 'debit' || c.key === 'credit');
+    const hasDebitCreditCols = columns.some((c) => c.key === 'debit' || c.key === 'credit');
     const debitVal = parseAmount(cells.debit);
     const creditVal = parseAmount(cells.credit);
     const amountVal = parseAmount(cells.amount);
@@ -598,11 +511,11 @@ function parseHeaderRegion(
       balance: balanceVal != null ? roundMoney(balanceVal) : null,
       reference: cleanText(cells.reference ?? '').replace(/\s+/g, ''),
       channel: cleanText(cells.channel ?? ''),
-      section: header.section,
+      section,
       sourceRow: sourceCounter.value,
     });
   }
-  return { rows, rowsRead, skipped, sourceCounter };
+  return { rows, rowsRead, skipped };
 }
 
 interface MetaExtraction {
@@ -755,40 +668,93 @@ export function parsePdfLayout(pages: PdfPageInput[]): RawParseResult {
   let rowsRead = 0;
   let anyHeader = false;
   let currentSection = '';
+  const sourceCounter = { value: 0 };
+
+  /* OPay PDFs repeat a table header once per account section, while rows flow
+     across many pages. Keep the active column layout alive between pages and
+     only end it at a new section heading, summary block or a fresh header. */
+  let active: { columns: PdfColumn[]; section: string } | null = null;
+  let regionLines: Line[] = [];
+  let regionSection = '';
+  let regionPageHeight = 792;
+
+  const flushRegion = () => {
+    if (!active || regionLines.length === 0) {
+      regionLines = [];
+      return;
+    }
+    const items = regionLines.flatMap((line) => line.items).filter((it) => cleanText(it.str));
+    const parsed = parseTableItems(items, active.columns, regionSection, regionPageHeight, sourceCounter);
+    rowsRead += parsed.rowsRead;
+    outputRows.push(...parsed.rows);
+    for (const [reason, count] of parsed.skipped) {
+      skipCounts.set(reason, (skipCounts.get(reason) ?? 0) + count);
+    }
+    regionLines = [];
+  };
 
   for (let p = 0; p < pages.length; p += 1) {
     const page = pages[p];
     const lines = pagesLines[p];
     const detected = detectHeaders(lines, page.width, page.height, p);
-    const headers: HeaderRegion[] = detected.map((h) => ({ ...h, section: '', lines }));
-    const headerByY = new Map<number, HeaderRegion>();
-    for (const h of headers) headerByY.set(h.anchorY, h);
-    const descAnchors = headers
-      .map((h) => h.columns.find((c) => c.key === 'description')?.x)
-      .filter((x): x is number => typeof x === 'number');
+    const itemLine = new Map<PdfTextItem, Line>();
+    for (const line of lines) {
+      for (const item of line.items) itemLine.set(item, line);
+    }
+    const headerLineMap = new Map<Line, DetectedHeader>();
+    for (const header of detected) {
+      headerLineMap.set(header.anchorLine, header);
+      for (const token of header.tokens) {
+        const line = itemLine.get(token.item);
+        if (line && !headerLineMap.has(line)) headerLineMap.set(line, header);
+      }
+    }
+    const descAnchors = [
+      ...detected.map((h) => h.columns.find((c) => c.key === 'description')?.x),
+      ...(active ? active.columns.filter((c) => c.key === 'description').map((c) => c.x) : []),
+    ].filter((x): x is number => typeof x === 'number');
     const pageDescX = descAnchors.length > 0 ? Math.min(...descAnchors) : Infinity;
 
     for (let li = 0; li < lines.length; li += 1) {
       const line = lines[li];
-      const header = headerByY.get(line.y);
-      if (header) {
-        header.section = currentSection;
+      const detectedHeader = headerLineMap.get(line);
+      if (detectedHeader) {
+        flushRegion();
+        active = { columns: detectedHeader.columns, section: currentSection };
+        regionSection = currentSection;
+        regionPageHeight = page.height;
         anyHeader = true;
-        const parsed = parseHeaderRegion(header, page.height);
-        rowsRead += parsed.rowsRead;
-        outputRows.push(...parsed.rows);
-        for (const [reason, count] of parsed.skipped) {
-          skipCounts.set(reason, (skipCounts.get(reason) ?? 0) + count);
-        }
         continue;
       }
+
       const sectionHeading = sectionHeadingFromLine(line, pageDescX);
       if (sectionHeading) {
+        flushRegion();
+        active = null;
         currentSection = sectionHeading;
         if (!summaryMap.has(currentSection)) summaryMap.set(currentSection, {});
+        continue;
       }
+
+      if (active) {
+        const boundaryHeader = { columns: active.columns } as HeaderDraft;
+        if (isBoundaryLine(line, boundaryHeader, page.width)) {
+          flushRegion();
+          const isFooter =
+            /^page\s+\d+\s+of\s+\d+$/i.test(line.text.trim()) ||
+            (/^\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}$/.test(line.text.trim()) &&
+              line.items.some((it) => it.x > page.width * 0.5));
+          if (!isFooter) active = null;
+          extractSummaryFromLines(lines, li, currentSection, summaryMap, page.height);
+          continue;
+        }
+        regionLines.push(line);
+        regionPageHeight = page.height;
+      }
+
       extractSummaryFromLines(lines, li, currentSection, summaryMap, page.height);
     }
+    flushRegion();
   }
 
   if (!anyHeader) {

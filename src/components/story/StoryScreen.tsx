@@ -231,6 +231,52 @@ export function StoryScreen({
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
+  /* Warm the recap-video preparation as soon as the Wrapped starts: the heavy
+     video module loads in the background, chapter cards are composed off-screen
+     and cached for export. Phones only warm portrait; desktops also warm landscape. */
+  useEffect(() => {
+    let cancelled = false;
+    let landscapeTimer = 0;
+    const startTimer = window.setTimeout(() => {
+      void import('../../lib/video/recap-video')
+        .then(({ warmRecapVideo }) => {
+          if (cancelled) return;
+          void warmRecapVideo({ statement, analysis, format: 'portrait' }).catch(() => undefined);
+          const mobile = typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 900px)').matches;
+          if (!mobile) {
+            landscapeTimer = window.setTimeout(() => {
+              if (!cancelled) void warmRecapVideo({ statement, analysis, format: 'landscape' }).catch(() => undefined);
+            }, 1700);
+          }
+        })
+        .catch(() => undefined);
+    }, 1200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(startTimer);
+      window.clearTimeout(landscapeTimer);
+    };
+  }, [statement, analysis]);
+
+  /* Decode the selected theme preview for the video timeline in advance too. */
+  const musicTrack = music.track;
+  useEffect(() => {
+    if (!musicTrack) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void Promise.all([import('../../lib/video/recap-video'), import('../../lib/music')])
+        .then(([video, musicLib]) => {
+          if (cancelled) return;
+          musicLib.warmThemeAudioBuffer(musicTrack, video.recapVideoDurationMs(buildChapters(analysis).length));
+        })
+        .catch(() => undefined);
+    }, 450);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [analysis, musicTrack]);
+
   /* Desktop: gently scale a chapter down (CSS zoom) when the window is too short for it,
      so every slide lands fully composed without hidden clipped edges. Mobile keeps natural
      reading size and scrolls vertically. */

@@ -1,21 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   fetchPreviewUrl,
-  getTrack,
-  loadStoredTrackId,
-  storeTrackId,
+  loadStoredTrack,
+  normalizeTrack,
+  storeTrack,
   type MusicTrack,
   type TrackId,
 } from '../lib/music';
 
 export interface ThemeMusicController {
   trackId: TrackId | null;
-  track: MusicTrack | undefined;
+  track: MusicTrack | null;
   playing: boolean;
   loadingId: TrackId | null;
   error: string | null;
   /** Select a track and start (or pause, if it is the current playing track) its preview. */
-  choose: (id: TrackId) => void;
+  choose: (track: MusicTrack) => void;
   pause: () => void;
 }
 
@@ -25,13 +25,13 @@ export interface ThemeMusicController {
  * track is chosen. Pass `suspended` while an overlay (Share Studio) owns audio.
  */
 export function useThemeMusic(suspended = false): ThemeMusicController {
-  const [trackId, setTrackId] = useState<TrackId | null>(() => loadStoredTrackId());
+  const [track, setTrack] = useState<MusicTrack | null>(() => loadStoredTrack());
   const [playing, setPlaying] = useState(false);
   const [loadingId, setLoadingId] = useState<TrackId | null>(null);
   const [error, setError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const requestRef = useRef(0);
-  const currentIdRef = useRef<TrackId | null>(trackId);
+  const currentIdRef = useRef<TrackId | null>(track?.id ?? null);
   const loadedIdRef = useRef<TrackId | null>(null);
 
   const getAudio = useCallback((): HTMLAudioElement => {
@@ -61,9 +61,9 @@ export function useThemeMusic(suspended = false): ThemeMusicController {
   }, []);
 
   const choose = useCallback(
-    (id: TrackId) => {
-      const track = getTrack(id);
-      if (!track) return;
+    (picked: MusicTrack) => {
+      const chosen = normalizeTrack(picked);
+      const id = chosen.id;
       const audio = getAudio();
       const isCurrent = currentIdRef.current === id;
 
@@ -87,15 +87,15 @@ export function useThemeMusic(suspended = false): ThemeMusicController {
       const request = requestRef.current + 1;
       requestRef.current = request;
       currentIdRef.current = id;
-      setTrackId(id);
-      storeTrackId(id);
+      setTrack(chosen);
+      storeTrack(chosen);
       setError(null);
       setLoadingId(id);
       audio.pause();
 
       void (async () => {
         try {
-          const url = await fetchPreviewUrl(track);
+          const url = await fetchPreviewUrl(chosen);
           if (requestRef.current !== request) return;
           audio.src = url;
           loadedIdRef.current = id;
@@ -145,8 +145,8 @@ export function useThemeMusic(suspended = false): ThemeMusicController {
   );
 
   return {
-    trackId,
-    track: getTrack(trackId),
+    trackId: track?.id ?? null,
+    track,
     playing,
     loadingId,
     error,

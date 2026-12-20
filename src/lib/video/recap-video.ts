@@ -28,10 +28,10 @@ import {
   recipientsCopy,
   recipientsHeadline,
 } from '../copy';
-import { getTrack, prepareThemeAudioBuffer, type TrackId } from '../music';
+import { prepareThemeAudioBuffer, type MusicTrack } from '../music';
 import { BRAND_COLORS as C } from '../opay-mark';
 import { RENDERS } from '../renders';
-import { renderShareCard, SLIDE_TITLES } from '../share/cards';
+import { renderShareCard } from '../share/cards';
 import {
   drawChromeFooter,
   drawChromeHeader,
@@ -99,7 +99,7 @@ export interface RecordRecapVideoInput {
   options: ShareOptions;
   format: VideoFormatId;
   /** Selected theme track; its 30 s preview is mixed into the exported file. */
-  musicTrackId: TrackId;
+  musicTrack: MusicTrack;
   canvas: HTMLCanvasElement;
   onProgress?: (progress: VideoProgress) => void;
   signal?: AbortSignal;
@@ -135,7 +135,7 @@ interface PreparedVideo {
   H: number;
   chapters: StoryChapter[];
   scripts: Script[];
-  /** Portrait: pre-composed 720×1280 scene canvases. */
+  /** Portrait: pre-composed 720×1280 full-bleed story cards. */
   portraitScenes: HTMLCanvasElement[];
   /** Landscape: 540×960 story cards drawn on the right of each scene. */
   landscapeCards: HTMLCanvasElement[];
@@ -421,106 +421,8 @@ function buildScripts(chapters: StoryChapter[], statement: Statement, analysis: 
 }
 
 /* -------------------------------------------------------------------------- */
-/* Portrait scene composition (mobile-first, vertically centred)              */
+/* Portrait scenes (9:16 full-bleed story cards)                              */
 /* -------------------------------------------------------------------------- */
-
-function drawPortraitScene(
-  ctx: Ctx,
-  W: number,
-  H: number,
-  look: SceneLook,
-  chapter: StoryChapter,
-  index: number,
-  total: number,
-  squareCard: HTMLCanvasElement,
-  script: Script,
-  periodLabel: string,
-): void {
-  fillRect(ctx, 0, 0, W, H, look.bg);
-
-  /* Decorative orbital ring behind the card */
-  const ringColor = look.onDark ? 'rgba(246, 242, 231, 0.13)' : 'rgba(17, 8, 51, 0.1)';
-  drawDottedRing(ctx, W / 2, H * 0.52, 478, ringColor, 2);
-  alphaDraw(ctx, 0.5, () => drawRing(ctx, W / 2, H * 0.52, 520, 2, look.onDark ? 'rgba(246, 242, 231, 0.08)' : 'rgba(17, 8, 51, 0.06)'));
-
-  drawChromeHeader(ctx, W, 72, 40, {
-    onDark: look.onDark,
-    rightLabel: `${pad2(index + 1)} / ${pad2(total)}`,
-    periodLabel,
-  });
-  drawChromeFooter(ctx, W, H, 72, look.onDark);
-
-  const titleText = SLIDE_TITLES[chapter.id];
-  const titleSize = fitCenteredTitle(ctx, titleText, 900, 82, 52, 2);
-  setFont(ctx, titleSize, 800, 'display');
-  const titleLines = Math.min(2, wrapLines(ctx, titleText, 900).length);
-  const titleH = titleLines * titleSize * 0.94;
-
-  const bodySize = 27;
-  const bodyLineHeight = 1.4;
-  const bodyMaxWidth = 880;
-  const bodyMeasure = script.body
-    ? measureWrapped(ctx, script.body, bodyMaxWidth, {
-        size: bodySize,
-        weight: 450,
-        family: 'body',
-        lineHeight: bodyLineHeight,
-        maxLines: 3,
-      })
-    : { height: 0 };
-  const bodyH = bodyMeasure.height;
-
-  const kickerSize = 15;
-  const gapKickerTitle = 12;
-  const gapTitleCard = 30;
-  const gapCardBody = 28;
-  const cardSize = 900;
-  const groupH = 14 + gapKickerTitle + titleH + gapTitleCard + cardSize + (bodyH > 0 ? gapCardBody + bodyH : 0);
-  const areaTop = 112;
-  const areaBottom = H - 116;
-  let y = areaTop + Math.max(0, (areaBottom - areaTop - groupH) / 2);
-
-  drawTracked(ctx, `Chapter ${pad2(index + 1)} / ${pad2(total)}`, W / 2, y, {
-    size: kickerSize,
-    tracking: 2.5,
-    color: look.accent,
-    align: 'center',
-    maxWidth: W - 140,
-  });
-  y += 14 + gapKickerTitle;
-
-  drawWrapped(ctx, titleText, 90, y, 900, {
-    size: titleSize,
-    weight: 800,
-    family: 'display',
-    color: look.fg,
-    lineHeight: 0.94,
-    align: 'center',
-    maxLines: 2,
-  });
-  y += titleH + gapTitleCard;
-
-  drawStoryCard(ctx, squareCard, W / 2, y + cardSize / 2, cardSize, cardSize, {
-    alpha: 1,
-    rotate: 0,
-    scale: 1,
-    shadowColor: look.onDark ? C.gold : C.indigo900,
-    shadowOffset: 18,
-  });
-  y += cardSize + gapCardBody;
-
-  if (bodyH > 0) {
-    drawWrapped(ctx, script.body, 100, y, bodyMaxWidth, {
-      size: bodySize,
-      weight: 450,
-      family: 'body',
-      color: look.muted,
-      lineHeight: bodyLineHeight,
-      align: 'center',
-      maxLines: 3,
-    });
-  }
-}
 
 function drawPortraitChapterFrame(ctx: Ctx, W: number, H: number, prepared: PreparedVideo, index: number, lt: number): void {
   const scenes = prepared.portraitScenes;
@@ -1122,7 +1024,7 @@ function yieldToUi(): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, 0));
 }
 
-async function prepareRecapVideo(input: {
+interface PrepareRecapVideoInput {
   statement: Statement;
   analysis: Analysis;
   options: ShareOptions;
@@ -1131,7 +1033,35 @@ async function prepareRecapVideo(input: {
   height: number;
   signal?: AbortSignal;
   onProgress?: (progress: VideoProgress) => void;
-}): Promise<PreparedVideo> {
+}
+
+/**
+ * Prepared scenes are cached by statement + analysis identity, so the warm-up
+ * started while the Wrapped plays (and repeated exports) skip composition.
+ * Entries are released automatically when the statement/analysis are dropped.
+ */
+const preparedCache = new WeakMap<Statement, WeakMap<Analysis, Map<string, Promise<PreparedVideo>>>>();
+
+function preparedCacheKey(options: ShareOptions, format: VideoFormatId, width: number, height: number): string {
+  return `${format}:${width}x${height}:${options.hideAmounts ? 'a' : 'A'}${options.hideNames ? 'n' : 'N'}`;
+}
+
+function getPreparedCache(statement: Statement, analysis: Analysis, create: boolean): Map<string, Promise<PreparedVideo>> | undefined {
+  let byAnalysis = preparedCache.get(statement);
+  if (!byAnalysis) {
+    if (!create) return undefined;
+    byAnalysis = new WeakMap();
+    preparedCache.set(statement, byAnalysis);
+  }
+  let entries = byAnalysis.get(analysis);
+  if (!entries && create) {
+    entries = new Map();
+    byAnalysis.set(analysis, entries);
+  }
+  return entries;
+}
+
+async function buildPreparedVideo(input: PrepareRecapVideoInput): Promise<PreparedVideo> {
   const { statement, analysis, options, format, width: W, height: H, signal, onProgress } = input;
   await ensureShareFonts();
   const chapters = buildChapters(analysis);
@@ -1152,42 +1082,27 @@ async function prepareRecapVideo(input: {
       label: `Composing chapter ${index + 1} / ${total}…`,
     });
 
+    /* Every chapter is the same 9:16 story card used by share cards:
+       full-bleed for the portrait video, right-hand artwork for landscape. */
+    const full = await renderShareCard({
+      slide: chapter.id,
+      format: 'story',
+      statement,
+      analysis,
+      options,
+    });
+
     if (format === 'portrait') {
-      const square = await renderShareCard({
-        slide: chapter.id,
-        format: 'square',
-        statement,
-        analysis,
-        options,
-      });
       const scene = document.createElement('canvas');
       scene.width = W;
       scene.height = H;
       const sctx = scene.getContext('2d');
       if (!sctx) throw new Error('Canvas is not available in this browser.');
-      const designScale = W / 1080;
-      sctx.scale(designScale, designScale);
-      drawPortraitScene(
-        sctx,
-        1080,
-        1920,
-        SCENE_LOOKS[chapter.id] ?? SCENE_LOOKS.cover,
-        chapter,
-        index,
-        total,
-        square,
-        scripts[index],
-        statement.period.shortLabel,
-      );
+      sctx.imageSmoothingEnabled = true;
+      sctx.imageSmoothingQuality = 'high';
+      sctx.drawImage(full, 0, 0, W, H);
       portraitScenes.push(scene);
     } else {
-      const full = await renderShareCard({
-        slide: chapter.id,
-        format: 'story',
-        statement,
-        analysis,
-        options,
-      });
       const cardCanvas = document.createElement('canvas');
       cardCanvas.width = 540;
       cardCanvas.height = 960;
@@ -1198,6 +1113,7 @@ async function prepareRecapVideo(input: {
       cctx.drawImage(full, 0, 0, cardCanvas.width, cardCanvas.height);
       landscapeCards.push(cardCanvas);
     }
+    if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
     await yieldToUi();
   }
 
@@ -1213,6 +1129,53 @@ async function prepareRecapVideo(input: {
     chapterMs,
     totalMs,
   };
+}
+
+function prepareRecapVideo(input: PrepareRecapVideoInput): Promise<PreparedVideo> {
+  const { statement, analysis, options, format, width, height } = input;
+  const entries = getPreparedCache(statement, analysis, true)!;
+  const key = preparedCacheKey(options, format, width, height);
+  const cached = entries.get(key);
+  if (cached) return cached;
+
+  const promise = buildPreparedVideo(input);
+  entries.set(key, promise);
+  promise.catch(() => {
+    if (entries.get(key) === promise) entries.delete(key);
+  });
+  return promise;
+}
+
+/**
+ * Compose the chapter cards before the listener asks for a video. Called
+ * shortly after the Wrapped opens so the export only has to encode frames.
+ */
+export async function warmRecapVideo(input: {
+  statement: Statement;
+  analysis: Analysis;
+  options?: ShareOptions;
+  format?: VideoFormatId;
+}): Promise<void> {
+  const format = input.format ?? 'portrait';
+  const options = input.options ?? { hideAmounts: false, hideNames: false };
+  let { width, height } = VIDEO_FORMATS[format];
+  if (hasWebCodecsSupport()) {
+    try {
+      const plan = await pickPlan(format);
+      width = plan.width;
+      height = plan.height;
+    } catch {
+      // Use the nominal dimensions; prepare on export will pick the real plan.
+    }
+  }
+  await prepareRecapVideo({
+    statement: input.statement,
+    analysis: input.analysis,
+    options,
+    format,
+    width,
+    height,
+  });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1436,7 +1399,7 @@ function buildFrameSlots(prepared: PreparedVideo, fps: number): FrameSlot[] {
  * MediaRecorder + canvas.captureStream and mixes the theme preview through a Web Audio
  * MediaStreamDestination so the exported file still has sound.
  */
-async function recordRecapVideoRealtime(input: RecordRecapVideoInput, track: NonNullable<ReturnType<typeof getTrack>>): Promise<RecordedRecapVideo> {
+async function recordRecapVideoRealtime(input: RecordRecapVideoInput, track: MusicTrack): Promise<RecordedRecapVideo> {
   const { statement, analysis, options, format, canvas, onProgress, signal } = input;
   const mime = pickRecorderMime();
   const AudioCtor = getAudioContextCtor();
@@ -1589,8 +1552,7 @@ async function recordRecapVideoRealtime(input: RecordRecapVideoInput, track: Non
  * selected theme track is mixed in. No bytes leave the device.
  */
 export async function recordRecapVideo(input: RecordRecapVideoInput): Promise<RecordedRecapVideo> {
-  const { statement, analysis, options, format, musicTrackId, canvas, onProgress, signal } = input;
-  const track = getTrack(musicTrackId);
+  const { statement, analysis, options, format, musicTrack: track, canvas, onProgress, signal } = input;
   if (!track) throw new Error('Pick a theme track before making your video.');
   if (!isVideoRecordingSupported()) {
     throw new Error('Video export isn’t supported in this browser. Try the latest Chrome, Edge or Safari.');

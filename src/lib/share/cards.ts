@@ -194,16 +194,17 @@ function drawCoverArt(b: Board, cx: number, cy: number, size: number) {
 function drawMoneyBlock(b: Board, y: number, width: number, label: string, amount: string, direction: 'in' | 'out', sub: string, first: boolean): number {
   const { ctx, M } = b;
   rule(ctx, M, y, M + width, C.ink, first ? 2 : 1.5);
-  y += 16;
-  fillRect(ctx, M, y, 44, 44, direction === 'in' ? C.mint : C.gold);
-  arrow(ctx, M + 22, y + 22, 30, direction, C.indigo950);
-  drawTracked(ctx, label, M + 58, y + 7, { size: 13, color: C.inkSoft, tracking: 1.9, maxWidth: width - 58 });
-  drawText(ctx, sub, M + 58, y + 25, { size: 16.5, weight: 500, color: C.muted, maxWidth: width - 58 });
-  y += 58;
-  const maxSize = pick(b, 92, 82, 102);
+  y += pick(b, 16, 16, 24);
+  const icon = pick(b, 44, 44, 54);
+  fillRect(ctx, M, y, icon, icon, direction === 'in' ? C.mint : C.gold);
+  arrow(ctx, M + icon / 2, y + icon / 2, icon * 0.68, direction, C.indigo950);
+  drawTracked(ctx, label, M + icon + 14, y + 7, { size: pick(b, 13, 13, 15), color: C.inkSoft, tracking: 1.9, maxWidth: width - icon - 14 });
+  drawText(ctx, sub, M + icon + 14, y + 25, { size: pick(b, 16.5, 16.5, 20.5), weight: 500, color: C.muted, maxWidth: width - icon - 14 });
+  y += pick(b, 58, 58, 70);
+  const maxSize = pick(b, 98, 88, 128);
   const size = fitSingleLine(ctx, amount, { maxWidth: width, maxSize, minSize: 44, weight: 780, family: 'display' });
   drawText(ctx, amount, M, y, { size, weight: 780, family: 'display', color: C.indigo900 });
-  return y + size + 16;
+  return y + size + pick(b, 24, 22, 36);
 }
 
 function biggestDisplayName(b: Board, tx: Transaction): string {
@@ -310,41 +311,42 @@ function paintOverview(b: Board) {
   header(b, 'THE BIG PICTURE · 02 / 11', false);
   footer(b, false);
 
-  drawTracked(ctx, 'The big picture', M, b.contentTop, { size: 13, color: C.indigo900, tracking: 2.1 });
-  let y = b.contentTop + 26;
+  const topOffset = b.tall ? 118 : 0;
+  drawTracked(ctx, 'The big picture', M, b.contentTop + topOffset, { size: pick(b, 13, 13, 15), color: C.indigo900, tracking: 2.1 });
+  let y = b.contentTop + topOffset + 26;
   y = drawWrapped(ctx, overviewHeadline(analysis), M, y, W - M * 2, {
-    size: pick(b, 74, 62, 86),
+    size: pick(b, 78, 64, 90),
     weight: 780,
     family: 'display',
     color: C.indigo950,
     lineHeight: 0.95,
   });
-  y += 14;
-  y = drawWrapped(ctx, b.mc(overviewCopy(analysis)), M, y, pick(b, 800, 760, 860), {
-    size: pick(b, 24, 21.5, 28),
+  y += pick(b, 14, 12, 18);
+  y = drawWrapped(ctx, b.mc(overviewCopy(analysis)), M, y, pick(b, 820, 760, 900), {
+    size: pick(b, 25, 22, 30),
     weight: 450,
     color: C.inkSoft,
     lineHeight: 1.48,
   });
-  y += pick(b, 26, 18, 34);
+  y += pick(b, 30, 20, 54);
 
-  const blockW = pick(b, 706, 668, 760);
-  const artSize = pick(b, 360, 290, 470);
-  const artCx = W - M - artSize * 0.4;
-  const artCy = b.contentBottom - artSize * 0.42;
+  const blockW = pick(b, 716, 668, 806);
+  const artSize = pick(b, 410, 310, 560);
+  const artCx = W - M - artSize * 0.38;
+  const artCy = b.contentBottom - artSize * 0.4;
   drawImageAt(ctx, b.imgs.coins, artCx, artCy, artSize, -0.03);
 
   y = drawMoneyBlock(b, y, blockW, 'MONEY IN', b.amt(analysis.totalIn), 'in', `${analysis.inCount} credit${analysis.inCount === 1 ? '' : 's'} · avg ${b.amt(analysis.avgIn)}`, true);
   y = drawMoneyBlock(b, y, blockW, 'MONEY OUT', b.amt(analysis.totalOut), 'out', `${analysis.outCount} debit${analysis.outCount === 1 ? '' : 's'} · avg ${b.amt(analysis.avgOut)}`, false);
 
   rule(ctx, M, y, M + blockW, C.ink, 1.5);
-  y += 15;
-  drawTracked(ctx, analysis.net >= 0 ? 'Net left over' : 'Net difference', M, y, { size: 12.5, color: C.inkSoft, tracking: 1.8 });
+  y += pick(b, 15, 15, 22);
+  drawTracked(ctx, analysis.net >= 0 ? 'Net left over' : 'Net difference', M, y, { size: pick(b, 12.5, 12.5, 14.5), color: C.inkSoft, tracking: 1.8 });
   const netText = b.amt(analysis.net, { sign: true });
-  const netSize = fitSingleLine(ctx, netText, { maxWidth: blockW, maxSize: pick(b, 50, 44, 56), minSize: 28, weight: 760, family: 'display' });
-  drawText(ctx, netText, M, y + 20, { size: netSize, weight: 760, family: 'display', color: analysis.net < 0 ? C.coral : C.indigo950 });
-  y += 20 + netSize + 8;
-  drawText(ctx, netCaption(analysis), M, y, { size: pick(b, 20, 18, 23), weight: 450, color: C.muted, maxWidth: blockW });
+  const netSize = fitSingleLine(ctx, netText, { maxWidth: blockW, maxSize: pick(b, 54, 46, 72), minSize: 28, weight: 760, family: 'display' });
+  drawText(ctx, netText, M, y + pick(b, 20, 20, 28), { size: netSize, weight: 760, family: 'display', color: analysis.net < 0 ? C.coral : C.indigo950 });
+  y += pick(b, 20, 20, 28) + netSize + pick(b, 8, 8, 14);
+  drawText(ctx, netCaption(analysis), M, y, { size: pick(b, 20, 18, 24.5), weight: 450, color: C.muted, maxWidth: blockW });
 
   drawText(ctx, 'Mirrored internal transfers excluded from both totals. Fees included in money out.', M, b.contentBottom - 14, {
     size: 14,
@@ -367,55 +369,87 @@ function paintBiggest(b: Board) {
   header(b, 'THE MAIN CHARACTER · 03 / 11', true);
   footer(b, true);
 
-  const showArt = !b.compact;
-  const artSize = pick(b, 252, 0, 310);
-  if (showArt) {
-    drawImageAt(ctx, b.imgs.receipt, W - M - artSize * 0.38, b.contentTop + artSize * 0.38, artSize, 0.06);
-  }
-  const textW = showArt ? W - M * 2 - artSize * 0.74 : W - M * 2;
-
-  drawTracked(ctx, 'The main character', M, b.contentTop, { size: 13, color: C.gold, tracking: 2.1 });
-  let y = b.contentTop + 25;
   const isIn = tx.direction === 'in';
-  y = drawWrapped(ctx, biggestHeadline(tx.direction), M, y, textW, {
-    size: pick(b, 82, 66, 92),
+  const showArt = !b.compact;
+  const artSize = pick(b, 300, 0, 400);
+  const textW = showArt ? W - M * 2 - artSize * 0.74 : W - M * 2;
+  const headline = biggestHeadline(tx.direction);
+  const copyText = b.mc(biggestCopy(analysis));
+  const headSize = pick(b, 96, 76, 114);
+  const copySize = pick(b, 26, 23, 32.5);
+  const headM = measureWrapped(ctx, headline, textW, { size: headSize, weight: 800, family: 'display', lineHeight: 0.94 });
+  const copyM = measureWrapped(ctx, copyText, textW, { size: copySize, weight: 450, family: 'body', lineHeight: 1.48 });
+
+  // Receipt ticket measurements
+  const ticketX = M;
+  const ticketW = W - M * 2;
+  const pad = pick(b, 34, 28, 50);
+  const innerW = ticketW - pad * 2;
+  const merchant = biggestDisplayName(b, tx);
+  const desc = b.mc(tx.description);
+  const catLabel = categoryShortLabel(tx.category).toUpperCase();
+  const descSize = pick(b, 20.5, 18.5, 27);
+  const merchantMax = pick(b, 52, 46, 74);
+  setFont(ctx, merchantMax, 780, 'display');
+  const merchantSize = fitSingleLine(ctx, merchant, { maxWidth: innerW - 150, maxSize: merchantMax, minSize: 24, weight: 780, family: 'display' });
+  const descM = measureWrapped(ctx, desc, innerW - 140, { size: descSize, weight: 450, family: 'body', lineHeight: 1.42 }, 2);
+  const amountText = b.amt(tx.amount);
+  const amountSize = fitSingleLine(ctx, amountText, { maxWidth: innerW, maxSize: pick(b, 98, 86, 144), minSize: 42, weight: 800, family: 'display' });
+  const topRowH = pick(b, 18, 16, 24);
+  const dashGap = pick(b, 14, 12, 20);
+  const merchantH = merchantSize * 1.08;
+  const descGap = pick(b, 14, 14, 16);
+  const amountH = amountSize * 0.95;
+  const amountGap = pick(b, 16, 14, 24);
+  const ruleGap = pick(b, 12, 11, 16);
+  const metaH = pick(b, 16, 16, 22);
+  const metaGap = pick(b, 14, 14, 20);
+  const barcodeH = pick(b, 32, 30, 58);
+  const barcodeGap = pick(b, 10, 10, 14);
+  const serialH = pick(b, 14, 14, 18);
+  const ticketContentH =
+    topRowH +
+    dashGap * 2 +
+    merchantH +
+    8 +
+    descM.height +
+    descGap +
+    amountH +
+    amountGap +
+    ruleGap +
+    metaH +
+    metaGap +
+    barcodeH +
+    barcodeGap +
+    serialH;
+  const ticketH = pad + ticketContentH + pad;
+
+  const gapAfterCopy = pick(b, 32, 26, 46);
+  const groupH = 25 + headM.height + 14 + copyM.height + gapAfterCopy + ticketH;
+  const slack = Math.max(0, b.contentBottom - b.contentTop - groupH);
+  const startY = b.contentTop + slack * (b.tall ? 0.44 : 0.36);
+
+  if (showArt) {
+    drawImageAt(ctx, b.imgs.receipt, W - M - artSize * 0.38, startY + artSize * 0.38 + 4, artSize, 0.06);
+  }
+
+  drawTracked(ctx, 'The main character', M, startY, { size: 13, color: C.gold, tracking: 2.1 });
+  let y = drawWrapped(ctx, headline, M, startY + 25, textW, {
+    size: headSize,
     weight: 800,
     family: 'display',
     color: C.onDark,
     lineHeight: 0.94,
   });
   y += 14;
-  y = drawWrapped(ctx, b.mc(biggestCopy(analysis)), M, y, textW, {
-    size: pick(b, 24, 21.5, 28),
+  y = drawWrapped(ctx, copyText, M, y, textW, {
+    size: copySize,
     weight: 450,
+    family: 'body',
     color: C.onDarkMuted,
     lineHeight: 1.48,
   });
-  y += pick(b, 24, 18, 30);
-
-  // Receipt ticket
-  const ticketX = M;
-  const ticketW = W - M * 2;
-  const pad = pick(b, 28, 24, 34);
-  const innerW = ticketW - pad * 2;
-  const merchant = biggestDisplayName(b, tx);
-  const desc = b.mc(tx.description);
-  const catLabel = categoryShortLabel(tx.category).toUpperCase();
-
-  setFont(ctx, pick(b, 46, 40, 54), 780, 'display');
-  const merchantSize = fitSingleLine(ctx, merchant, { maxWidth: innerW - 150, maxSize: pick(b, 46, 40, 54), minSize: 24, weight: 780, family: 'display' });
-  const descM = measureWrapped(ctx, desc, innerW - 140, { size: pick(b, 19.5, 18, 22.5), weight: 450, color: C.inkSoft, lineHeight: 1.42 }, 2);
-  const amountText = b.amt(tx.amount);
-  const amountSize = fitSingleLine(ctx, amountText, { maxWidth: innerW, maxSize: pick(b, 88, 76, 100), minSize: 42, weight: 800, family: 'display' });
-  const topRowH = 16;
-  const dashGap = 14;
-  const merchantH = merchantSize * 1.08;
-  const amountH = amountSize * 0.95;
-  const barcodeH = 30;
-  const serialH = 14;
-  const metaH = 16;
-  const ticketContentH = topRowH + dashGap * 2 + merchantH + 8 + descM.height + 14 + amountH + 16 + metaH + 16 + barcodeH + 10 + serialH;
-  const ticketH = pad + ticketContentH + pad;
+  y += gapAfterCopy;
 
   // Hard print shadow, then the paper ticket.
   fillRect(ctx, ticketX + 10, y + 10, ticketW, ticketH, isIn ? C.mint : C.gold);
@@ -426,28 +460,28 @@ function paintBiggest(b: Board) {
   ctx.clip();
 
   let ty = y + pad;
-  drawTracked(ctx, 'Biggest single transaction', ticketX + pad, ty, { size: 12, color: C.inkSoft, tracking: 1.8, maxWidth: innerW - 170 });
-  drawTracked(ctx, isIn ? 'Money in' : 'Money out', ticketX + ticketW - pad, ty, { size: 12, color: C.indigo700, tracking: 1.8, align: 'right' });
+  drawTracked(ctx, 'Biggest single transaction', ticketX + pad, ty, { size: pick(b, 12, 12, 15), color: C.inkSoft, tracking: 1.8, maxWidth: innerW - 170 });
+  drawTracked(ctx, isIn ? 'Money in' : 'Money out', ticketX + ticketW - pad, ty, { size: pick(b, 12, 12, 15), color: C.indigo700, tracking: 1.8, align: 'right' });
   ty += topRowH + dashGap;
   dashedRule(ctx, ticketX + pad, ty, ticketX + ticketW - pad, 'rgba(33,15,96,0.38)', 1.5, [7, 7]);
   ty += dashGap;
 
   drawText(ctx, merchant, ticketX + pad, ty, { size: merchantSize, weight: 780, family: 'display', color: C.indigo950, maxWidth: innerW - 140 });
   // Category tag on the right
-  drawTracked(ctx, catLabel, ticketX + ticketW - pad, ty + 8, { size: 11.5, color: C.indigo950, tracking: 1.6, align: 'right', maxWidth: 132 });
+  drawTracked(ctx, catLabel, ticketX + ticketW - pad, ty + pick(b, 8, 8, 12), { size: pick(b, 11.5, 11.5, 14), color: C.indigo950, tracking: 1.6, align: 'right', maxWidth: 150 });
   ty += merchantH + 8;
-  ty = drawWrapped(ctx, desc, ticketX + pad, ty, innerW - 140, { size: pick(b, 19.5, 18, 22.5), weight: 450, color: C.muted, lineHeight: 1.42, maxLines: 2 });
-  ty += 14;
+  ty = drawWrapped(ctx, desc, ticketX + pad, ty, innerW - 140, { size: descSize, weight: 450, color: C.muted, lineHeight: 1.42, maxLines: 2 });
+  ty += descGap;
   drawText(ctx, amountText, ticketX + pad, ty, { size: amountSize, weight: 800, family: 'display', color: C.indigo950, maxWidth: innerW });
-  ty += amountH + 16;
+  ty += amountH + amountGap;
   rule(ctx, ticketX + pad, ty, ticketX + ticketW - pad, C.borderStrong, 1);
-  ty += 11;
+  ty += ruleGap;
   const meta = [formatISOShort(tx.date), tx.time ? `at ${tx.time.slice(0, 5)}` : null, tx.channel || 'OPay', categoryShortLabel(tx.category)].filter(Boolean).join('  ·  ');
-  drawTracked(ctx, meta, ticketX + pad, ty, { size: 11.5, color: C.inkSoft, tracking: 1.4, maxWidth: innerW });
-  ty += metaH + 14;
+  drawTracked(ctx, meta, ticketX + pad, ty, { size: pick(b, 11.5, 11.5, 14), color: C.inkSoft, tracking: 1.4, maxWidth: innerW });
+  ty += metaH + metaGap;
   barcode(ctx, ticketX + pad, ty, innerW * 0.58, barcodeH, C.indigo950);
-  ty += barcodeH + 10;
-  drawTracked(ctx, `KEEP THIS SLIP · ${tx.reference.slice(0, 16) || 'NO REFERENCE'}`, ticketX + pad, ty, { size: 10.5, color: C.muted, tracking: 1.4, maxWidth: innerW });
+  ty += barcodeH + barcodeGap;
+  drawTracked(ctx, `KEEP THIS SLIP · ${tx.reference.slice(0, 16) || 'NO REFERENCE'}`, ticketX + pad, ty, { size: pick(b, 10.5, 10.5, 12.5), color: C.muted, tracking: 1.4, maxWidth: innerW });
   ctx.restore();
 }
 
@@ -490,9 +524,9 @@ function paintMonth(b: Board) {
   });
 
   const shadow = 10;
-  const maxChartH = pick(b, 492, 428, 660);
+  const maxChartH = pick(b, 600, 470, 1010);
   const chartY = y + pick(b, 26, 20, 34);
-  const chartH = Math.min(b.contentBottom - chartY, maxChartH);
+  const chartH = Math.min(b.contentBottom - 40 - chartY, maxChartH);
   if (chartH < 260) return;
   const chartW = W - M * 2;
   fillRect(ctx, M + shadow, chartY + shadow, chartW, chartH, C.indigo950);
@@ -571,51 +605,52 @@ function paintRecipients(b: Board) {
   header(b, `${incoming ? 'YOUR SENDERS' : 'YOUR VIPS'} · 05 / 11`, true);
   footer(b, true);
 
-  drawTracked(ctx, incoming ? 'Your senders' : 'Your VIPs', M, b.contentTop, { size: 13, color: C.mint300, tracking: 2.1 });
+  drawTracked(ctx, incoming ? 'Your senders' : 'Your VIPs', M, b.contentTop, { size: pick(b, 13, 13, 15), color: C.mint300, tracking: 2.1 });
   let y = b.contentTop + 25;
   y = drawWrapped(ctx, recipientsHeadline(analysis), M, y, W - M * 2, {
-    size: pick(b, 76, 62, 86),
+    size: pick(b, 82, 64, 94),
     weight: 800,
     family: 'display',
     color: C.onDark,
     lineHeight: 0.94,
   });
-  y += 14;
+  y += pick(b, 14, 12, 18);
   y = drawWrapped(ctx, b.mc(recipientsCopy(analysis)), M, y, W - M * 2 - 10, {
-    size: pick(b, 23.5, 21, 28),
+    size: pick(b, 25, 21, 30),
     weight: 450,
     color: C.onDarkMuted,
     lineHeight: 1.46,
   });
-  y += pick(b, 24, 16, 30);
+  y += pick(b, 22, 18, 60);
 
-  const pad = pick(b, 26, 22, 30);
+  const pad = pick(b, 28, 22, 42);
   const panelW = W - M * 2;
   const topName = recipientTopName(b, top, 0, incoming);
+  const nameOffset = pick(b, 58, 54, 80);
   setFont(ctx, 60, 800, 'display');
-  const nameSize = fitSingleLine(ctx, topName, { maxWidth: panelW - pad * 2, maxSize: pick(b, 60, 52, 68), minSize: 26, weight: 800, family: 'display' });
-  const panelH = pad + 52 + 10 + nameSize * 1.08 + 14 + 12 + 28 + 10 + pad - 4;
+  const nameSize = fitSingleLine(ctx, topName, { maxWidth: panelW - pad * 2, maxSize: pick(b, 64, 52, 88), minSize: 26, weight: 800, family: 'display' });
+  const panelH = pad + (nameOffset - 4) + 10 + nameSize * 1.08 + 14 + 12 + 28 + 10 + pad - 4;
   fillRect(ctx, M + 9, y + 9, panelW, panelH, C.mint);
   fillRect(ctx, M, y, panelW, panelH, C.paperBright);
-  drawText(ctx, '01', M + pad, y + pad - 2, { size: pick(b, 52, 46, 58), weight: 800, family: 'display', color: C.gold500 });
-  drawTracked(ctx, incoming ? 'Most frequent sender' : 'Most frequent recipient', M + panelW - pad, y + pad + 8, { size: 11.5, color: C.indigo700, tracking: 1.8, align: 'right' });
-  drawText(ctx, topName, M + pad, y + pad + 56, { size: nameSize, weight: 800, family: 'display', color: C.indigo950, maxWidth: panelW - pad * 2 });
+  drawText(ctx, '01', M + pad, y + pad - 2, { size: pick(b, 56, 46, 68), weight: 800, family: 'display', color: C.gold500 });
+  drawTracked(ctx, incoming ? 'Most frequent sender' : 'Most frequent recipient', M + panelW - pad, y + pad + pick(b, 8, 8, 12), { size: pick(b, 11.5, 11.5, 14), color: C.indigo700, tracking: 1.8, align: 'right' });
+  drawText(ctx, topName, M + pad, y + pad + nameOffset, { size: nameSize, weight: 800, family: 'display', color: C.indigo950, maxWidth: panelW - pad * 2 });
   const statsY = y + panelH - pad - 24;
   dashedRule(ctx, M + pad, statsY - 18, M + panelW - pad, 'rgba(33,15,96,0.34)', 1.5, [6, 6]);
-  drawText(ctx, `${top.count}× transactions`, M + pad, statsY, { size: pick(b, 20, 18, 23), weight: 600, color: C.indigo950 });
-  drawText(ctx, `${b.amt(top.total)} moved`, M + pad + panelW * 0.32, statsY, { size: pick(b, 20, 18, 23), weight: 500, color: C.inkSoft, maxWidth: panelW * 0.36 });
+  drawText(ctx, `${top.count}× transactions`, M + pad, statsY, { size: pick(b, 21, 18, 25), weight: 600, color: C.indigo950 });
+  drawText(ctx, `${b.amt(top.total)} moved`, M + pad + panelW * 0.32, statsY, { size: pick(b, 21, 18, 25), weight: 500, color: C.inkSoft, maxWidth: panelW * 0.36 });
   drawText(ctx, `${formatPercent(top.shareOfOut)} of money ${incoming ? 'in' : 'out'}`, M + panelW - pad, statsY, {
-    size: pick(b, 20, 18, 23),
+    size: pick(b, 21, 18, 25),
     weight: 500,
     color: C.inkSoft,
     align: 'right',
     maxWidth: panelW * 0.32,
   });
-  y += panelH + pick(b, 30, 20, 38);
+  y += panelH + pick(b, 28, 20, 64);
 
   const rest = analysis.recipients.slice(1, 5);
   if (rest.length === 0) {
-    const boxH = pick(b, 120, 100, 140);
+    const boxH = pick(b, 120, 100, 170);
     strokeRounded(ctx, M, y, panelW, boxH, 4, 'rgba(246,242,231,0.28)', 1.5);
     drawWrapped(ctx, 'One name. All the appearances. A short list, and a very clear main character.', M + 26, y + (boxH - 62) / 2, panelW - 52, {
       size: pick(b, 27, 23, 30),
@@ -627,26 +662,36 @@ function paintRecipients(b: Board) {
     });
     return;
   }
-  drawTracked(ctx, 'Next on the list', M, y, { size: 11.5, color: C.onDarkMuted, tracking: 1.9 });
-  y += 24;
+  drawTracked(ctx, 'Next on the list', M, y, { size: pick(b, 11.5, 11.5, 14), color: C.onDarkMuted, tracking: 1.9 });
+  y += pick(b, 24, 24, 30);
   rule(ctx, M, y, W - M, 'rgba(246,242,231,0.24)', 1.5);
-  const rowH = pick(b, 66, 57, 72);
+  /* Fit every remaining person inside the space left above the footer. */
+  const wantedRowH = pick(b, 96, 72, 146);
+  const rowSpace = b.contentBottom - y;
+  const rowH = Math.min(wantedRowH, Math.floor(rowSpace / rest.length));
+  const maxNameSize = pick(b, 36, 28, 46);
+  const countSize = pick(b, 24, 19, 30);
+  const detailSize = pick(b, 17.5, 14, 22);
+  const digitSize = pick(b, 30, 23, 36);
+  const barH = pick(b, 5, 4, 6);
+  const gapNameBar = pick(b, 9, 6, 13);
+  const gapBarDetail = pick(b, 5, 4, 8);
   rest.forEach((person, index) => {
-    if (y + rowH > b.contentBottom + 4) return;
     const name = b.options.hideNames ? recipientPlaceholder(person, index + 1) : person.name;
-    const cy = y + 14;
-    drawFitLine(ctx, String(index + 2).padStart(2, '0'), M, cy + 2, { size: pick(b, 26, 23, 29), weight: 760, family: 'display', color: C.gold, maxWidth: 48, minSize: 18 });
-    setFont(ctx, pick(b, 32, 28, 35), 700, 'display');
-    const nameSize = fitSingleLine(ctx, name, { maxWidth: panelW - 190, maxSize: pick(b, 32, 28, 35), minSize: 18, weight: 700, family: 'display' });
+    setFont(ctx, maxNameSize, 700, 'display');
+    const nameSize = fitSingleLine(ctx, name, { maxWidth: panelW - 190, maxSize: maxNameSize, minSize: 18, weight: 700, family: 'display' });
+    const contentH = nameSize * 0.98 + gapNameBar + barH + gapBarDetail + detailSize * 1.28;
+    const cy = y + Math.max(8, (rowH - contentH) / 2);
+    drawFitLine(ctx, String(index + 2).padStart(2, '0'), M, cy + 2, { size: digitSize, weight: 760, family: 'display', color: C.gold, maxWidth: 48, minSize: 18 });
     drawText(ctx, name, M + 52, cy, { size: nameSize, weight: 700, family: 'display', color: C.onDark, maxWidth: panelW - 190 });
-    drawText(ctx, `${person.count}×`, W - M, cy + 2, { size: pick(b, 21, 19, 23), weight: 500, family: 'mono', color: C.mint300, align: 'right' });
+    drawText(ctx, `${person.count}×`, W - M, cy + 2, { size: countSize, weight: 500, family: 'mono', color: C.mint300, align: 'right' });
     // Count bar + value line
-    const barY = cy + nameSize + 8;
+    const barY = cy + nameSize * 0.98 + gapNameBar;
     const barW = panelW - 60;
-    fillRect(ctx, M + 52, barY, barW, 5, 'rgba(246,242,231,0.12)');
-    fillRect(ctx, M + 52, barY, barW * Math.max(0.06, safeDivide(person.count, top.count)), 5, C.mint);
-    drawText(ctx, `${person.categoryLabel} · ${b.amt(person.total)} · ${formatPercent(person.shareOfOut)} of money ${incoming ? 'in' : 'out'}`, M + 52, barY + 12, {
-      size: pick(b, 15.5, 14, 17),
+    fillRect(ctx, M + 52, barY, barW, barH, 'rgba(246,242,231,0.12)');
+    fillRect(ctx, M + 52, barY, barW * Math.max(0.06, safeDivide(person.count, top.count)), barH, C.mint);
+    drawText(ctx, `${person.categoryLabel} · ${b.amt(person.total)} · ${formatPercent(person.shareOfOut)} of money ${incoming ? 'in' : 'out'}`, M + 52, barY + barH + gapBarDetail, {
+      size: detailSize,
       weight: 500,
       color: C.onDarkMuted,
       maxWidth: barW,
@@ -734,16 +779,15 @@ function paintCategories(b: Board) {
   const gapAngle = 0.024;
 
   if (b.tall) {
-    const D = 520;
-    const thick = 82;
+    const D = 590;
+    const thick = 88;
     const r = (D - thick) / 2;
     const legendRows = Math.ceil(slices.length / 2);
-    const legendH = 38 + legendRows * 62;
-    const groupH = D + 46 + legendH;
-    const gy = y + 20 + Math.max(0, (b.contentBottom - y - 20 - groupH) * 0.42);
+    const legendH = 44 + legendRows * 68;
+    const groupH = D + 54 + legendH;
+    const gy = y + 24 + Math.max(0, (b.contentBottom - y - 24 - groupH) * 0.44);
     const cx = W / 2;
     const cy = gy + D / 2;
-    fillRect(ctx, 0, 0, 0, 0, C.paper);
     strokeCircle(ctx, cx, cy, r, 'rgba(21,18,42,0.08)', thick);
     let angle = -Math.PI / 2;
     for (const slice of slices) {
@@ -752,14 +796,14 @@ function paintCategories(b: Board) {
       angle += sweep;
     }
     drawWheelCenter(b, cx, cy, slices[0], r - thick / 2 - 28, true);
-    drawText(ctx, `Total money out · ${b.amt(analysis.totalOut)}`, cx, cy + D / 2 + 16, { size: 20, weight: 600, color: C.inkSoft, align: 'center' });
-    const startY = gy + D + 54;
+    drawText(ctx, `Total money out · ${b.amt(analysis.totalOut)}`, cx, cy + D / 2 + 18, { size: 22, weight: 600, color: C.inkSoft, align: 'center' });
+    const startY = gy + D + 62;
     const colW = (W - M * 2 - 36) / 2;
     slices.forEach((slice, index) => {
       const col = index % 2;
       const row = Math.floor(index / 2);
       const x = M + col * (colW + 36);
-      const ry = startY + row * 62;
+      const ry = startY + row * 68;
       drawLegendRow(b, slice, x, ry, colW);
     });
     drawText(ctx, 'Mirrored internal transfers excluded from money out. Categories come from transaction narrations.', M, b.contentBottom - 14, {
@@ -771,13 +815,14 @@ function paintCategories(b: Board) {
     return;
   }
 
-  const D = pick(b, 424, 366, 0);
-  const thick = pick(b, 68, 58, 0);
+  const D = pick(b, 462, 366, 0);
+  const thick = pick(b, 74, 58, 0);
   const r = (D - thick) / 2;
-  const rowH = pick(b, 56, 46, 0);
+  const rowH = pick(b, 61, 46, 0);
   const legendH = 44 + slices.length * rowH;
   const groupH = Math.max(D, legendH);
-  const gy = Math.min(y + pick(b, 30, 20, 0), b.contentBottom - groupH);
+  const preferredTop = y + pick(b, 30, 20, 0);
+  const gy = Math.min(preferredTop + Math.max(0, b.contentBottom - preferredTop - groupH) * 0.34, b.contentBottom - groupH);
   const cx = M + D / 2 + 6;
   const cy = gy + groupH / 2;
 
@@ -928,37 +973,57 @@ function paintActiveDay(b: Board) {
     color: C.onDarkMuted,
     lineHeight: 1.46,
   });
-  y += pick(b, 30, 22, 38);
+  const topGap = pick(b, 30, 22, 42);
+  y += topGap;
 
-  const { weeks, monthCols } = buildWeeks(b);
+  const { weeks } = buildWeeks(b);
   const labelW = 38;
   const innerW = W - M * 2;
-  drawTracked(ctx, 'Every day in your statement', M, y, { size: 11.5, color: C.onDarkMuted, tracking: 1.8 });
-  drawTracked(ctx, statement.period.label, W - M, y, { size: 11.5, color: C.onDarkMuted, tracking: 1.6, align: 'right' });
+  drawTracked(ctx, 'Every day in your statement', M, y, { size: pick(b, 11.5, 11.5, 13.5), color: C.onDarkMuted, tracking: 1.8 });
+  drawTracked(ctx, statement.period.label, W - M, y, { size: pick(b, 11.5, 11.5, 13.5), color: C.onDarkMuted, tracking: 1.6, align: 'right' });
   y += 26;
-  monthCols.forEach((m) => {
-    const x = M + labelW + m.col * (cellSize(b, weeks.length) + cellGap(b));
-    drawTracked(ctx, m.label, x, y, { size: 10.5, color: C.onDarkMuted, tracking: 1.2 });
-  });
-  const gridY = y + 24;
-  const cell = cellSize(b, weeks.length);
-  const gap = cellGap(b);
-  ['Mon', 'Wed', 'Fri'].forEach((name, idx) => {
-    drawText(ctx, name, M, gridY + (idx * 2) * (cell + gap) + cell * 0.5 - 6, { size: 11, weight: 500, color: C.onDarkMuted });
-  });
-  weeks.forEach((week, col) => {
-    week.forEach((dayCell, row) => {
-      if (!dayCell.inRange) return;
-      const x = M + labelW + col * (cell + gap);
-      const yy = gridY + row * (cell + gap);
-      fillRounded(ctx, x, yy, cell, cell, 2, HEAT_DARK[dayCell.level]);
-      if (dayCell.busiest) {
-        fillRounded(ctx, x, yy, cell, cell, 2, C.gold);
-        strokeRounded(ctx, x - 2, yy - 2, cell + 4, cell + 4, 3, C.gold, 2);
-      }
+
+  /* Year heatmap: one wide grid on square cards; two half-year grids stacked on
+     taller 4:5 and 9:16 cards so the cells stay generous and the card fills. */
+  const chunks: HeatCell[][][] =
+    b.compact || weeks.length <= 30 ? [weeks] : [weeks.slice(0, Math.ceil(weeks.length / 2)), weeks.slice(Math.ceil(weeks.length / 2))];
+  const maxCols = Math.max(...chunks.map((chunk) => chunk.length));
+  const gap = pick(b, 4, 3, 5);
+  const available = W - M * 2 - labelW;
+  const cell = Math.max(7, Math.floor((available - (maxCols - 1) * gap) / maxCols));
+
+  let gridBottom = y;
+  chunks.forEach((chunk, chunkIndex) => {
+    if (chunk.length === 0) return;
+    if (chunkIndex > 0) y = gridBottom + pick(b, 30, 30, 46);
+    let previousMonth = '';
+    chunk.forEach((week, col) => {
+      const first = week.find((dayCell) => dayCell.inRange);
+      if (!first) return;
+      const key = monthKeyFromISO(first.date);
+      if (key === previousMonth) return;
+      previousMonth = key;
+      const { month } = parseMonthKey(key);
+      drawTracked(ctx, MONTHS_SHORT[month], M + labelW + col * (cell + gap), y, { size: pick(b, 10.5, 10.5, 12.5), color: C.onDarkMuted, tracking: 1.2 });
     });
+    const blockGridY = y + 24;
+    ['Mon', 'Wed', 'Fri'].forEach((name, idx) => {
+      drawText(ctx, name, M, blockGridY + idx * 2 * (cell + gap) + cell * 0.5 - 6, { size: pick(b, 11, 11, 12.5), weight: 500, color: C.onDarkMuted });
+    });
+    chunk.forEach((week, col) => {
+      week.forEach((dayCell, row) => {
+        if (!dayCell.inRange) return;
+        const x = M + labelW + col * (cell + gap);
+        const yy = blockGridY + row * (cell + gap);
+        fillRounded(ctx, x, yy, cell, cell, 2, HEAT_DARK[dayCell.level]);
+        if (dayCell.busiest) {
+          fillRounded(ctx, x, yy, cell, cell, 2, C.gold);
+          strokeRounded(ctx, x - 2, yy - 2, cell + 4, cell + 4, 3, C.gold, 2);
+        }
+      });
+    });
+    gridBottom = blockGridY + 7 * cell + 6 * gap;
   });
-  const gridBottom = gridY + 7 * cell + 6 * gap;
 
   // Legend
   let lx = W - M;
@@ -970,14 +1035,13 @@ function paintActiveDay(b: Board) {
   drawText(ctx, 'More', lx, gridBottom + 16, { size: 12.5, weight: 500, color: C.onDarkMuted, align: 'right' });
   lx -= ctx.measureText('More').width + 8;
   for (let level = 4; level >= 0; level -= 1) {
-    const s = level === 0 ? 7 : 11;
-    fillRounded(ctx, lx - 11, gridBottom + 18 - (s - 11) / 2, 11, 11, 2, HEAT_DARK[level]);
+    fillRounded(ctx, lx - 11, gridBottom + 18, 11, 11, 2, HEAT_DARK[level]);
     lx -= 16;
   }
   drawText(ctx, 'Less', lx, gridBottom + 16, { size: 12.5, weight: 500, color: C.onDarkMuted, align: 'right' });
 
   // Stats strip
-  const statsY = gridBottom + 48;
+  const statsY = gridBottom + pick(b, 48, 48, 68);
   rule(ctx, M, statsY, W - M, 'rgba(246,242,231,0.24)', 1.5);
   const colW = innerW / 4;
   const stats = [
@@ -990,37 +1054,60 @@ function paintActiveDay(b: Board) {
     { label: 'Active days', value: `${analysis.habits.activeDays} / ${analysis.habits.daysInPeriod}`, detail: `longest streak ${analysis.habits.longestStreak} day${analysis.habits.longestStreak === 1 ? '' : 's'}` },
     { label: 'Busiest day', value: `${day.count} txn${day.count === 1 ? '' : 's'}`, detail: `${day.weekday} · ${b.amt(day.totalIn + day.totalOut)} moved` },
   ];
+
+  if (b.tall) {
+    /* 2 × 2 stat blocks give 9:16 cards a strong, readable finish. */
+    const colW2 = (innerW - 44) / 2;
+    const blockH = 205;
+    stats.forEach((stat, index) => {
+      const col = index % 2;
+      const row = Math.floor(index / 2);
+      const x = M + col * (colW2 + 44);
+      const sy = statsY + 10 + row * blockH;
+      if (row > 0) rule(ctx, M, sy - 12, W - M, 'rgba(246,242,231,0.16)', 1);
+      if (col === 1) rule(ctx, x - 22, sy + 8, x - 22, sy + blockH - 42, 'rgba(246,242,231,0.16)', 1);
+      const px = col === 1 ? x + 8 : x;
+      drawTracked(ctx, stat.label, px, sy + 10, { size: 12.5, color: C.onDarkMuted, tracking: 1.6, maxWidth: colW2 - 22 });
+      drawFitLine(ctx, stat.value, px, sy + 36, {
+        size: 58,
+        weight: 760,
+        family: 'display',
+        color: C.onDark,
+        maxWidth: colW2 - (col === 1 ? 28 : 14),
+        minSize: 28,
+      });
+      drawWrapped(ctx, stat.detail, px, sy + 112, colW2 - (col === 1 ? 28 : 14), {
+        size: 22,
+        weight: 450,
+        color: C.onDarkMuted,
+        lineHeight: 1.38,
+        maxLines: 2,
+      });
+    });
+    return;
+  }
+
   stats.forEach((stat, index) => {
     const x = M + index * colW;
-    if (index > 0) rule(ctx, x - 14, statsY + 22, x - 14, statsY + pick(b, 122, 104, 138), 'rgba(246,242,231,0.16)', 1);
+    if (index > 0) rule(ctx, x - 14, statsY + 22, x - 14, statsY + pick(b, 128, 104, 138), 'rgba(246,242,231,0.16)', 1);
     const px = index === 0 ? x : x + 8;
-    drawTracked(ctx, stat.label, px, statsY + 20, { size: pick(b, 11, 10, 12), color: C.onDarkMuted, tracking: 1.6, maxWidth: colW - 22 });
-    drawFitLine(ctx, stat.value, px, statsY + 40, {
-      size: pick(b, 39, 31, 44),
+    drawTracked(ctx, stat.label, px, statsY + 20, { size: pick(b, 11.5, 10, 12), color: C.onDarkMuted, tracking: 1.6, maxWidth: colW - 22 });
+    drawFitLine(ctx, stat.value, px, statsY + 42, {
+      size: pick(b, 42, 31, 44),
       weight: 760,
       family: 'display',
       color: C.onDark,
       maxWidth: colW - (index === 0 ? 14 : 28),
       minSize: 21,
     });
-    drawWrapped(ctx, stat.detail, px, statsY + 92, colW - (index === 0 ? 14 : 28), {
-      size: pick(b, 16.5, 15, 19),
+    drawWrapped(ctx, stat.detail, px, statsY + 98, colW - (index === 0 ? 14 : 28), {
+      size: pick(b, 17, 15, 19),
       weight: 450,
       color: C.onDarkMuted,
       lineHeight: 1.38,
       maxLines: 2,
     });
   });
-}
-
-function cellGap(b: Board): number {
-  return pick(b, 4, 3, 5);
-}
-
-function cellSize(b: Board, weeks: number): number {
-  const available = b.W - b.M * 2 - 38;
-  const gap = cellGap(b);
-  return Math.max(7, Math.floor((available - (weeks - 1) * gap) / weeks));
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1035,30 +1122,43 @@ function paintFees(b: Board) {
   header(b, 'FEES, HONESTLY · 08 / 11', false);
   footer(b, false);
 
-  const artSize = pick(b, 330, 232, 420);
+  const artSize = pick(b, 370, 240, 500);
   const textW = W - M * 2 - artSize * 0.72;
-  drawImageAt(ctx, b.imgs.coins, W - M - artSize * 0.4, b.contentTop + artSize * 0.38, artSize, 0.035);
-  drawTracked(ctx, 'Fees, honestly', M, b.contentTop, { size: 13, color: C.indigo900, tracking: 2.1 });
-  let y = b.contentTop + 25;
-  y = drawWrapped(ctx, feesHeadline(analysis), M, y, textW, {
-    size: pick(b, 84, 66, 92),
+  const headSize = pick(b, 88, 66, 108);
+  const copySize = pick(b, 25, 21, 30);
+  const headline = feesHeadline(analysis);
+  const copy = b.mc(feesCopy(analysis));
+  const headM = measureWrapped(ctx, headline, textW, { size: headSize, weight: 800, family: 'display', lineHeight: 0.94 });
+  const copyM = measureWrapped(ctx, copy, textW, { size: copySize, weight: 450, family: 'body', lineHeight: 1.48 });
+  const gapAfterCopy = pick(b, 32, 20, 64);
+  const rowH = pick(b, 152, 108, 208);
+  const statsGap = pick(b, 30, 16, 54);
+  const types = fees.types.slice(0, 4);
+  const typeRowH = pick(b, 42, 34, 52);
+  const typeExtra = types.length > 0 ? 26 + types.length * typeRowH : 56;
+  const totalH = 25 + headM.height + 14 + copyM.height + gapAfterCopy + rowH * 2 + statsGap + typeExtra;
+  const startY = b.contentTop + Math.max(0, (b.contentBottom - b.contentTop - totalH) * pick(b, 0.34, 0.22, 0.44));
+
+  drawImageAt(ctx, b.imgs.coins, W - M - artSize * 0.4, startY + artSize * 0.38, artSize, 0.035);
+  drawTracked(ctx, 'Fees, honestly', M, startY, { size: pick(b, 13, 13, 15), color: C.indigo900, tracking: 2.1 });
+  let y = drawWrapped(ctx, headline, M, startY + 25, textW, {
+    size: headSize,
     weight: 800,
     family: 'display',
     color: C.indigo950,
     lineHeight: 0.94,
   });
   y += 14;
-  y = drawWrapped(ctx, b.mc(feesCopy(analysis)), M, y, textW, {
-    size: pick(b, 24, 21, 27.5),
+  y = drawWrapped(ctx, copy, M, y, textW, {
+    size: copySize,
     weight: 450,
     color: C.inkSoft,
     lineHeight: 1.48,
   });
-  y += pick(b, 28, 18, 34);
-  const statsY = Math.max(y, b.contentTop + artSize * 0.8 + 14);
+  y += gapAfterCopy;
+  const statsY = Math.max(y, startY + artSize * 0.8 + 14);
 
   const colW = (W - M * 2) / 2;
-  const rowH = pick(b, 128, 108, 146);
   const cells = [
     { label: 'Total fees', value: b.amt(fees.total), sub: `${fees.count} fee event${fees.count === 1 ? '' : 's'}` },
     { label: 'Share of money out', value: formatPercent(fees.shareOfOut), sub: `of ${b.amt(analysis.totalOut)}` },
@@ -1077,36 +1177,36 @@ function paintFees(b: Board) {
     const cy = statsY + row * rowH;
     if (row > 0) rule(ctx, M, cy, W - M, 'rgba(21,18,42,0.2)', 1);
     if (col === 1) rule(ctx, M + colW, cy + 12, M + colW, cy + rowH - 12, 'rgba(21,18,42,0.2)', 1);
-    drawTracked(ctx, cellInfo.label, x, cy + 16, { size: pick(b, 11.5, 10.5, 12.5), color: C.inkSoft, tracking: 1.7, maxWidth: colW - 36 });
-    drawFitLine(ctx, cellInfo.value, x, cy + 38, {
-      size: pick(b, 68, 56, 78),
+    drawTracked(ctx, cellInfo.label, x, cy + pick(b, 16, 16, 24), { size: pick(b, 12, 10.5, 14.5), color: C.inkSoft, tracking: 1.7, maxWidth: colW - 36 });
+    drawFitLine(ctx, cellInfo.value, x, cy + pick(b, 38, 36, 54), {
+      size: pick(b, 78, 56, 112),
       weight: 800,
       family: 'display',
       color: C.indigo950,
       maxWidth: colW - 34,
       minSize: 30,
     });
-    drawText(ctx, cellInfo.sub, x, cy + rowH - 38, { size: pick(b, 19, 17, 22), weight: 500, color: C.muted, maxWidth: colW - 34 });
+    drawText(ctx, cellInfo.sub, x, cy + rowH - pick(b, 40, 36, 50), { size: pick(b, 20, 17, 25), weight: 500, color: C.muted, maxWidth: colW - 34 });
   });
   const statsBottom = statsY + rowH * 2;
   rule(ctx, M, statsBottom, W - M, C.ink, 1.5);
-  y = statsBottom + pick(b, 24, 16, 30);
+  y = statsBottom + statsGap;
 
-  if (fees.types.length > 0) {
-    drawTracked(ctx, 'What the fees were for', M, y, { size: 11.5, color: C.inkSoft, tracking: 1.9 });
+  if (types.length > 0) {
+    drawTracked(ctx, 'What the fees were for', M, y, { size: pick(b, 11.5, 11.5, 14), color: C.inkSoft, tracking: 1.9 });
     y += 26;
-    fees.types.slice(0, 4).forEach((type) => {
-      if (y + 34 > b.contentBottom + 4) return;
-      drawFitLine(ctx, type.label, M, y, { size: pick(b, 22, 19.5, 24), weight: 600, family: 'body', color: C.ink, maxWidth: W - M * 2 - 220, minSize: 15 });
-      drawText(ctx, `${type.count}×`, M + W - M * 2 - 160, y + 2, { size: pick(b, 18, 16, 20), weight: 500, family: 'mono', color: C.muted, align: 'right' });
-      drawText(ctx, b.amt(type.amount), W - M, y, { size: pick(b, 21, 19, 23), weight: 500, family: 'mono', color: C.indigo950, align: 'right' });
-      y += 34;
+    types.forEach((type) => {
+      if (y + typeRowH > b.contentBottom + 22) return;
+      drawFitLine(ctx, type.label, M, y, { size: pick(b, 23, 19.5, 28), weight: 600, family: 'body', color: C.ink, maxWidth: W - M * 2 - 220, minSize: 15 });
+      drawText(ctx, `${type.count}×`, M + W - M * 2 - 160, y + 2, { size: pick(b, 19, 16, 22), weight: 500, family: 'mono', color: C.muted, align: 'right' });
+      drawText(ctx, b.amt(type.amount), W - M, y, { size: pick(b, 21, 19, 25), weight: 500, family: 'mono', color: C.indigo950, align: 'right' });
+      y += typeRowH - 10;
       rule(ctx, M, y, W - M, 'rgba(21,18,42,0.22)', 1);
-      y += 8;
+      y += 10;
     });
   } else {
     drawWrapped(ctx, 'No fees or charges were found on this statement. A clean sheet and a rare sight.', M, y + 4, W - M * 2, {
-      size: pick(b, 24, 21, 27),
+      size: pick(b, 24, 21, 29),
       weight: 550,
       color: C.indigo950,
       lineHeight: 1.4,
@@ -1618,7 +1718,7 @@ function paintAppendixOne(ctx: Ctx, W: number, H: number, statement: Statement, 
     y += 10;
     drawTracked(ctx, label, M, y, { size: 10.5, color: C.muted, tracking: 1.5, maxWidth: 250 });
     drawWrapped(ctx, value, M + 260, y - 2, innerW - 260, { size: 19, weight: 550, color: C.ink, lineHeight: 1.36, maxLines: 2 });
-    y += 42;
+    y += 45;
   });
   rule(ctx, M, y, W - M, 'rgba(21,18,42,0.18)', 1);
   y += 18;
@@ -1636,7 +1736,7 @@ function paintAppendixOne(ctx: Ctx, W: number, H: number, statement: Statement, 
   rule(ctx, M, y, W - M, C.ink, 1.5);
   y += 7;
   const monthsToShow = analysis.months.length <= 12 ? analysis.months : [...analysis.months.slice(0, 6), null, ...analysis.months.slice(-5)];
-  const mRowH = monthsToShow.length > 11 ? 29 : 34;
+  const mRowH = monthsToShow.length > 12 ? 27 : 38;
   monthsToShow.forEach((m) => {
     if (!m) {
       drawText(ctx, '…', cols[0], y, { size: 16, weight: 500, color: C.muted });

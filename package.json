@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "test:e2e": "node scripts/e2e.mjs",
     "fixtures": "node scripts/generate-fixtures.mjs",
-    "render:3d": "node scripts/render-assets.mjs"
+    "render:3d": "node scripts/render-assets.mjs",
+    "analytics": "node scripts/analytics.mjs"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { AuthorCredit, BrandLockup } from './Brand';
 import { Icon } from './Icon';
+import { trackPageView } from '../lib/analytics';
 import { BRAND } from '../lib/brand';
 import { RENDERS, renderSrcSet } from '../lib/renders';
 import {
@@ -57,6 +58,10 @@ export function SupportPage() {
 
   const blessReceiptRef = useRef<HTMLHeadingElement>(null);
   const noteReceiptRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    trackPageView('/support/');
+  }, []);
 
   useEffect(() => {
     if (blessReceipt) blessReceiptRef.current?.focus({ preventScroll: true });

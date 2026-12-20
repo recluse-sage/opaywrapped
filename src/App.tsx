@@ -4,6 +4,7 @@ import { Landing } from './components/Landing';
 import { PdfPasswordModal } from './components/PdfPasswordModal';
 import type { ShareStudioMode } from './components/ShareStudio';
 import { useThemeMusic } from './hooks/useThemeMusic';
+import { trackPageView, trackWrappedCreated } from './lib/analytics';
 import { analyzeStatement } from './lib/analyze';
 import { DEMO_FILE_NAME } from './lib/demo-data';
 import { loadStoredTheme, storeTheme, type ThemeId } from './lib/themes';
@@ -73,6 +74,10 @@ export function App() {
   const [storyIndex, setStoryIndex] = useState(0);
   const [lastView, setLastView] = useState<SessionView>('story');
   const [theme, setTheme] = useState<ThemeId>(() => loadStoredTheme());
+
+  useEffect(() => {
+    trackPageView('/');
+  }, []);
 
   useEffect(() => {
     if (stage !== 'processing' && stage !== 'validated' && !(stage === 'landing' && statement)) return;
@@ -209,6 +214,7 @@ export function App() {
           setLastView('validated');
           setStoryIndex(0);
           setStage('validated');
+          trackWrappedCreated(isDemo ? 'demo' : 'file');
           return;
         }
 

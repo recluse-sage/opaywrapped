@@ -565,8 +565,9 @@ export function Landing({ onFile, onDemo, uploadError, onDismissError, hasSessio
                 <Icon name="lock" size={28} />
                 <h3>Read on your device</h3>
                 <p>
-                  Parsing, categorising and every calculation happen locally in this tab. There is no upload endpoint, no database and
-                  no analytics script watching what you open. Refreshing or closing the tab clears your data.
+                  Parsing, categorising and every calculation happen locally in this tab. There is no upload endpoint and no
+                  database holding your statement. A small cookieless counter records page views and completed Wrapped runs without
+                  your statement, file name, amounts or names. Refreshing or closing the tab clears your data.
                 </p>
               </Reveal>
               <Reveal className="principle" delay={70}>

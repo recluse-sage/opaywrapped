@@ -1,0 +1,19 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/configuration/",
+  "name": "opaywrapped-analytics",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-20",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "ALLOWED_ORIGINS": "https://opaywrapped.selimabdulsalam.com"
+  },
+  "d1_databases": [
+    {
+      "binding": "ANALYTICS_DB",
+      "database_name": "opaywrapped-analytics",
+      "database_id": "632f0d3f-cef4-4dfc-97e0-edb485f7e559",
+      "migrations_dir": "./migrations"
+    }
+  ]
+}

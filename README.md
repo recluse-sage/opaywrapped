@@ -57,7 +57,8 @@ Files are capped at 25 MB. Parsing is deliberately fussy: headers, section label
 - **No backend.** Parsing, analysis, PDF generation and video rendering all run in the browser.
 - **No credentials.** It never asks for your OPay login, PIN, OTP, card number or BVN.
 - **No statement storage.** Statement data lives in memory for the tab only. Palette and music choices are saved as harmless preferences. Refreshing or closing the tab clears the statement.
-- **Very few network calls.** The page loads from GitHub Pages, the author credit links to selimabdulsalam.com, and Deezer is contacted only when you preview or use a theme track. Nothing is sent to either service with your statement data. There are no analytics or tracking scripts.
+- **Very few network calls.** The page loads from GitHub Pages, the author credit links to selimabdulsalam.com, and Deezer is contacted only when you preview or use a theme track. Nothing is sent to either service with your statement data.
+- **Cookieless aggregate analytics.** The site records page views, daily unique visitors and completed Wrapped runs through a small Cloudflare Worker + D1 service. It sends no statement data, file names, amounts, names or cookies. No third-party analytics script is loaded.
 - **Support is opt-in.** The [Bless my OPay 😂](https://opaywrapped.selimabdulsalam.com/support/) page contacts the existing apex-contact Worker for Paystack checkout and support notes. Notes are emailed through Resend to oasiscreationshub@gmail.com. None of this touches your statement data.
 - **Sharing is opt-in.** Nothing leaves the tab until you save a file or tap a share button.
 
@@ -77,6 +78,7 @@ npm run dev        # http://127.0.0.1:5173/
 | `npm run preview` | Serve the production build locally |
 | `npm test` | Vitest unit suite for parsing, analytics and share helpers |
 | `npm run test:e2e` | Headless end-to-end checks; starts its own Vite server |
+| `npm run analytics -- 7d` | Read anonymous pageview, unique visitor and Wrapped counts from the analytics Worker |
 | `npm run fixtures` | Regenerate the synthetic CSV, XLSX and PDF statements |
 | `npm run render:3d` | Re-render the 3D still lifes in `src/assets/renders/` |
 
@@ -97,6 +99,7 @@ src/
   components/
     Landing.tsx            editorial landing page
     SupportPage.tsx        Bless my OPay 😂 support page (Paystack + notes)
+  analytics/                cookieless Cloudflare Worker + D1 analytics (see analytics/README.md)
     UploadDesk.tsx         drag and drop, demo button
     story/                 story screen, chapters, charts
     ShareStudio.tsx        cards, recap PDF and recap video

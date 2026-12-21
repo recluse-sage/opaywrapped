@@ -122,9 +122,8 @@ export async function parseStatementFile(
     if (error instanceof ParseFailure) throw error;
     const code = parseErrorCode(error);
     if (code === 'UNREADABLE') {
-      // Preserve helpful messages thrown by parsers that carry a code we already mapped.
-      const message = (error as { message?: string } | null)?.message;
-      throw new ParseFailure('UNREADABLE', message && message.length < 220 ? message : 'We could not read this statement. Check that it is the file downloaded from OPay.');
+      /* Never leak raw JavaScript errors into the UI. */
+      throw new ParseFailure('UNREADABLE', 'We could not read this statement. Check that it is the file downloaded from OPay.');
     }
     throw new ParseFailure(code, (error as { message?: string } | null)?.message ?? 'We could not read this statement.');
   }

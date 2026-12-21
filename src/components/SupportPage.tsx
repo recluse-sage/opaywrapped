@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { AuthorCredit, BrandLockup } from './Brand';
+import { BrandLockup } from './Brand';
 import { Icon } from './Icon';
 import { trackPageView } from '../lib/analytics';
 import { BRAND } from '../lib/brand';
@@ -370,9 +370,6 @@ export function SupportPage() {
                 <button type="submit" className="support-btn support-btn--primary support-btn--large" disabled={blessBusy}>
                   <Icon name="heart" size={19} /> {blessBusy ? 'Starting checkout...' : `Bless with ${amountLabel}`}
                 </button>
-                <p className="support-note">
-                  <Icon name="lock" size={15} /> Payments are processed by Paystack. I never see your card details.
-                </p>
               </form>
             )}
           </article>
@@ -537,19 +534,6 @@ export function SupportPage() {
           </article>
         </div>
 
-        <section className="support-fine" aria-label="About support">
-          <div>
-            <p className="support-fine__title">A small note on money.</p>
-            <p>
-              Blessings are voluntary and go toward keeping OPay Wrapped free and improving it. Payments are handled by
-              Paystack. Prices are in naira. This project is independent and not affiliated with OPay.
-            </p>
-          </div>
-          <div className="support-fine__brand">
-            <BrandLockup variant="official" showEdition={false} credit={false} />
-            <AuthorCredit />
-          </div>
-        </section>
       </main>
 
       <footer className="support-footer">

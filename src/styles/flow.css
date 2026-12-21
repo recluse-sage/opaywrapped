@@ -2327,3 +2327,143 @@
     overscroll-behavior: contain;
   }
 }
+
+/* Mobile error screen: stack copy and privacy slip so nothing overflows. */
+@media (max-width: 720px) {
+  .flow--error .flow__bar {
+    height: 48px;
+    padding: 0 14px;
+  }
+
+  .flow--error .flow__bar .brand-lockup__credit,
+  .flow--error .flow__bar .brand-lockup__slash {
+    display: none;
+  }
+
+  .flow--error .flow__bar .brand-lockup__logo {
+    height: 20px;
+  }
+
+  .flow--error .flow__bar .brand-lockup__name {
+    font-size: 0.96rem;
+  }
+
+  .error-screen {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+    padding: 18px 16px calc(22px + env(safe-area-inset-bottom));
+  }
+
+  .error-screen__copy {
+    min-width: 0;
+  }
+
+  .error-screen__badge {
+    width: 46px;
+    height: 46px;
+    margin-bottom: 12px;
+  }
+
+  .error-screen__badge .icon {
+    width: 23px;
+    height: 23px;
+  }
+
+  .error-screen__copy h1 {
+    max-width: 15ch;
+    margin-bottom: 10px;
+    font-size: clamp(2rem, 9vw, 2.65rem);
+    line-height: 0.94;
+  }
+
+  .error-screen__message {
+    margin-bottom: 12px;
+    font-size: 0.9rem;
+    line-height: 1.48;
+  }
+
+  .error-screen__file {
+    margin-bottom: 14px;
+    padding: 6px 8px;
+    gap: 6px;
+    font-size: 0.6rem;
+  }
+
+  .error-screen__hints {
+    margin-bottom: 16px;
+    padding-top: 10px;
+  }
+
+  .error-screen__hints .mono-label {
+    margin-bottom: 6px;
+    font-size: 0.52rem;
+  }
+
+  .error-screen__hints ul {
+    gap: 5px;
+  }
+
+  .error-screen__hints li {
+    padding-left: 16px;
+    font-size: 0.82rem;
+    line-height: 1.42;
+  }
+
+  .error-screen__hints li::before {
+    width: 5px;
+    height: 5px;
+  }
+
+  .error-screen__actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .error-screen__actions .btn {
+    width: 100%;
+    min-height: 46px;
+    justify-content: center;
+    padding: 10px 14px;
+    font-size: 0.9rem;
+  }
+
+  .error-screen__slip {
+    justify-self: stretch;
+    width: 100%;
+    max-width: none;
+    padding: 14px 14px 12px;
+    transform: none;
+    box-shadow: 5px 5px 0 var(--mint-400);
+    font-size: 0.76rem;
+    line-height: 1.45;
+  }
+
+  .error-screen__slip-head {
+    font-size: 0.5rem;
+  }
+
+  .error-screen__slip-dash {
+    margin: 8px 0;
+  }
+
+  .error-screen__slip-title {
+    margin-bottom: 6px;
+    font-size: 1.22rem;
+  }
+
+  .error-screen__slip ul {
+    gap: 5px;
+    margin-top: 10px;
+  }
+
+  .error-screen__slip li {
+    font-size: 0.54rem;
+  }
+
+  .error-screen__slip-foot {
+    font-size: 0.47rem;
+  }
+}

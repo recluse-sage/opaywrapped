@@ -1,5 +1,6 @@
-import * as pdfjs from 'pdfjs-dist';
-import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import './pdf-polyfills';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import workerSrc from './pdf-worker?worker&url';
 import { parsePdfLayout, type PdfPageInput } from './pdf-layout';
 import type { RawParseResult } from '../types';
 
